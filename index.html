@@ -185,7 +185,7 @@ legend svg{width:22px;height:22px;fill:var(--c)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 <script src="config.js" defer></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" defer></script>
+<script src="vendor/supabase.js" defer></script>
 <script src="app.js" defer></script>
 </head>
 <body>
@@ -228,7 +228,7 @@ legend svg{width:22px;height:22px;fill:var(--c)}
         <input id="stepsIn" type="number" inputmode="numeric" min="0" max="100000" placeholder="Pași azi, ex. 6500" aria-label="Câți pași ai azi">
         <button class="btn">Salvează</button>
       </form>
-      <small>Deocamdată scrii pașii de mână. Când aplicația ajunge în App Store și Google Play, vin singuri din Apple Health sau Health Connect.</small>
+      <small id="stepsNote"></small>
     </div>
 
     <h2 class="sec">Misiunile de azi</h2>
@@ -332,13 +332,7 @@ legend svg{width:22px;height:22px;fill:var(--c)}
         <button class="btn ghost" data-act="share">Trimite linkul</button>
       </div>
     </div>
-    <div class="card">
-      <h3>Conectări</h3>
-      <ul class="list">
-        <li><span class="qt">Apple Health<small>Pași, mers, alergare și antrenamente de pe iPhone și Apple Watch</small></span><span class="tag">Când apare în App Store</span></li>
-        <li><span class="qt">Health Connect<small>Pași și antrenamente de pe Android, inclusiv din Samsung Health și Google Fit</small></span><span class="tag">Când apare în Google Play</span></li>
-      </ul>
-    </div>
+    <div class="card" id="conn"></div>
     <div class="card">
       <h3>Ce văd ceilalți</h3>
       <p>Numele de jucător, nivelurile, punctele și locurile pe care le publici. Greutatea, înălțimea și jurnalul de activități rămân private.</p>

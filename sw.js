@@ -1,9 +1,9 @@
 // Service worker: face aplicația instalabilă și o deschide și fără internet.
 // Când schimbi fișierele site-ului, mărește numărul versiunii ca telefoanele să ia varianta nouă.
-const CACHE = 'lifebar-v2';
+const CACHE = 'lifebar-v3';
 const SHELL = ['./', './index.html', './app.js', './config.js', './manifest.webmanifest', './privacy.html',
-  './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
-const CDN = ['cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com'];
+  './vendor/supabase.js', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
+const CDN = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -29,7 +29,7 @@ self.addEventListener('fetch', e => {
     return;
   }
 
-  // Biblioteca Supabase și fonturile: din copia salvată, altfel din rețea.
+  // Fonturile: din copia salvată, altfel din rețea.
   if (CDN.includes(url.hostname)) {
     e.respondWith(caches.match(req).then(m => m || fetch(req).then(res => {
       if (res.ok || res.type === 'opaque') { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }

@@ -3,6 +3,7 @@
 // NU pune aici niciodată cheia "service_role": aceea dă acces total la bază.
 // Cât timp câmpurile sunt goale, aplicația merge doar local, în browser.
 window.LIFEBAR_CONFIG = {
+  siteUrl: 'https://mihnar.github.io/lifebar/',   // adresa site-ului; aplicația Android trimite linkurile din emailuri aici
   supabaseUrl: 'https://psxiunibxbxacslkxkfh.supabase.co',
   supabaseAnonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBzeGl1bmlieGJ4YWNzbGt4a2ZoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyNDgyNjcsImV4cCI6MjExMjgyNDI2N30.bZCDfXa-q-9jN8vInpfgNFDCH9b1RhWmOox70NrLk2c'
 };

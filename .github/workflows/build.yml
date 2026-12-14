@@ -1,0 +1,89 @@
+# La fiecare urcare pe main: construiește aplicația Android (lifebar.apk),
+# apoi publică site-ul pe GitHub Pages, cu aplicația lângă el:
+# https://mihnar.github.io/lifebar/lifebar.apk
+name: Site și aplicația Android
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  android:
+    name: Aplicația Android
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Pregătește fișierele aplicației
+        run: |
+          npm ci
+          npm run android
+
+      - name: Cheia de semnare
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then echo "::error::Lipsește secretul ANDROID_KEYSTORE_B64"; exit 1; fi
+          echo "$KEYSTORE_B64" | base64 -d > android/app/release.p12
+
+      - name: Construiește aplicația
+        working-directory: android
+        env:
+          LIFEBAR_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          VERSION_CODE: ${{ github.run_number }}
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk ../lifebar.apk
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: lifebar-apk
+          path: lifebar.apk
+          retention-days: 30
+
+  site:
+    name: Site
+    needs: android
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Pregătește site-ul
+        run: node scripts/build-web.js _site
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: lifebar-apk
+          path: _site
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+      - id: deploy
+        uses: actions/deploy-pages@v5

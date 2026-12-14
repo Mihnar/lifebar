@@ -1,0 +1,19 @@
+{
+  "name": "lifebar",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Lifebar: Health, Stamina și Focus din sport, mâncat sănătos, meditație și ordine.",
+  "scripts": {
+    "web": "node scripts/build-web.js www",
+    "android": "npm run web && cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.2.0",
+    "@capgo/capacitor-health": "^9.0.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.0"
+  }
+}

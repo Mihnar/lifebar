@@ -15,6 +15,14 @@ const sb=CFG.supabaseUrl&&CFG.supabaseAnonKey&&window.supabase?window.supabase.c
 const PHOTO_BASE=sb?String(CFG.supabaseUrl).replace(/\/$/,'')+'/storage/v1/object/public/spots/':'';
 const PHOTO_RE=/^[0-9a-f-]{36}\/[0-9a-f-]{36}\.jpg$/;
 
+/* ---------- Android app (Capacitor) ---------- */
+const CAP=window.Capacitor;
+const NATIVE=!!(CAP&&CAP.isNativePlatform&&CAP.isNativePlatform());
+const plug=n=>NATIVE&&CAP.registerPlugin?CAP.registerPlugin(n):null;
+const Health=plug('Health'), AppP=plug('App');
+const SITE=CFG.siteUrl||location.origin+location.pathname;
+const APK=SITE+'lifebar.apk';
+
 /* ---------- game rules ---------- */
 const K=['h','s','f'];
 const NAME={h:'Health',s:'Stamina',f:'Focus'};
@@ -104,42 +112,45 @@ const blank=()=>({h:0,s:0,f:0,e:[],m:{}});
 const dayR=t=>S.days[t]||blank();
 const day=t=>S.days[t]||(S.days[t]=blank());
 
-function streakB(k){let n=0,d=addDays(today(),-1);while(S.days[d]?.m?.[k]){n++;d=addDays(d,-1)}return n}
+function streakB(k,t=today()){let n=0,d=addDays(t,-1);while(S.days[d]?.m?.[k]){n++;d=addDays(d,-1)}return n}
 const streak=k=>streakB(k)+(S.days[today()]?.m?.[k]?1:0);
 function fullStreak(){const ok=d=>{const m=S.days[d]?.m;return !!(m&&m.h&&m.s&&m.f)};let n=0,d=addDays(today(),-1);while(ok(d)){n++;d=addDays(d,-1)}return n+(ok(today())?1:0)}
-const mult=k=>1+Math.min(streakB(k),10)*.05;
+const mult=(k,t)=>1+Math.min(streakB(k,t),10)*.05;
 function comp(d){const D=S.days[d];if(!D)return 0;return K.reduce((a,k)=>a+Math.min(num(D[k])/goal(S.lvl[k]),1),0)/3}
 function status(){
  const t=today(),sc=Math.max(comp(t),(comp(addDays(t,-1))+comp(addDays(t,-2)))/2);
  return sc>=.9?['În formă','var(--ok)']:sc>=.5?['Activ','var(--s)']:sc>.1?['Pe drum','var(--f)']:['Odihnă','var(--mut)'];
 }
 
-function calcPts(a,n){
- const A=AC[a],k=A.k,D=dayR(today());
+function calcPts(a,n,t=today()){
+ const A=AC[a],k=A.k,D=dayR(t);
  let base=D[k];
  if(a==='steps'){const old=D.e.find(e=>e.a==='steps');if(old)base-=num(old.p)}
- const cap=Math.max(0,2*goal(S.lvl[k])-base), raw=n*A.r*mult(k);
+ const cap=Math.max(0,2*goal(S.lvl[k])-base), raw=n*A.r*mult(k,t);
  return {p:Math.round(Math.min(raw,cap)),capped:raw>cap};
 }
 
-function log(a,n){
+// o.day: altă zi decât azi (pașii de ieri din telefon); o.src: de unde vine; o.quiet: fără mesaj
+function log(a,n,o={}){
  if(!S) return;
- const A=AC[a],k=A.k,t=today(),D=day(t);
+ const A=AC[a],k=A.k,t=o.day||today(),D=day(t);
  n=A.b?1:Math.max(0,Math.round(num(n)));
- if(!n) return toast('Scrie o valoare mai mare ca zero');
- if(A.b&&D.e.some(e=>e.a===a)) return toast('Ai bifat deja azi');
- if(a==='steps'){const old=D.e.find(e=>e.a==='steps');if(old)rm(old.id,true)}
- const {p}=calcPts(a,n), L=S.lvl[k], before=S.xp[k];
- D.e.push({id:rid(),a,n,p,t:Date.now()});
+ if(!n) return o.quiet?0:toast('Scrie o valoare mai mare ca zero');
+ if(A.b&&D.e.some(e=>e.a===a)) return o.quiet?0:toast('Ai bifat deja azi');
+ if(a==='steps'){const old=D.e.find(e=>e.a==='steps');if(old)rm(old.id,true,t)}
+ const {p}=calcPts(a,n,t), L=S.lvl[k], before=S.xp[k];
+ D.e.push(o.src?{id:rid(),a,n,p,t:Date.now(),src:o.src}:{id:rid(),a,n,p,t:Date.now()});
  D[k]+=p; S.xp[k]+=p; S.tot[k]+=p;
  if(D[k]>=goal(L)) D.m[k]=1;
  save(); render();
+ const unlocked=L<MAXL&&before<need(L)&&S.xp[k]>=need(L);
+ if(o.quiet){if(unlocked)toast('Proba de nivel pentru '+NAME[k]+' e deblocată!');return p}
  let msg=p?'+'+p+' '+NAME[k]:'Ai atins limita de azi pentru '+NAME[k];
- if(L<MAXL&&before<need(L)&&S.xp[k]>=need(L)) msg+='. Proba de nivel e deblocată!';
+ if(unlocked) msg+='. Proba de nivel e deblocată!';
  toast(msg);
 }
-function rm(id,silent){
- const D=day(today()), i=D.e.findIndex(e=>e.id===id);
+function rm(id,silent,t=today()){
+ const D=day(t), i=D.e.findIndex(e=>e.id===id);
  if(i<0) return;
  const e=D.e[i], k=AC[e.a]?.k||'h', p=num(e.p);
  D[k]=Math.max(0,D[k]-p); S.xp[k]=Math.max(0,S.xp[k]-p); S.tot[k]=Math.max(0,S.tot[k]-p);
@@ -226,7 +237,7 @@ async function onSession(session){
  if(r&&(!S||r.up>=num(S.up))){S=r;cacheLocal();setSync('on')}
  else if(S){S.uid=USER.id;save()}
  else setSync('on');
- render(); loadBoard(); loadSpots();
+ render(); loadBoard(); loadSpots(); hcSync(true);
 }
 function setAuthMode(m){
  AMODE=m;
@@ -263,7 +274,7 @@ $('#authForm').onsubmit=async e=>{
  if(AMODE!=='forgot'&&pass.length<8) return fail('Parola trebuie să aibă cel puțin 8 caractere.');
  if(AMODE==='up'&&!$('#aConsent').checked) return fail('Ca să-ți facem cont, avem nevoie de acordul tău.');
  btn.disabled=true;
- const redirect=location.origin+location.pathname;
+ const redirect=siteUrl();
  let res;
  try{
   if(AMODE==='up') res=await sb.auth.signUp({email,password:pass,options:{emailRedirectTo:redirect,data:{consent_at:new Date().toISOString()}}});
@@ -355,6 +366,9 @@ function renderHome(){
  const W=dayWindow();
  $('#cards').innerHTML=K.map(k=>card(k,D,W)).join('');
  const steps=D.e.find(e=>e.a==='steps'),sg=Math.min(4000+1000*(S.lvl.s-1),12000),water=D.e.some(e=>e.a==='water'),b=bmi(S.kg,S.cm);
+ $('#stepsNote').innerHTML=NATIVE?(HC.on?'Pașii vin singuri din Health Connect, de fiecare dată când deschizi aplicația.':HC.avail===null?'':'Pașii pot veni singuri din telefon. <button class="linkbtn" data-act="hc">Conectează Health Connect</button>')
+  :isAndroid?'Aici scrii pașii de mână. În aplicația Lifebar pentru Android vin singuri din telefon. <button class="linkbtn" data-act="apkhelp">Ia aplicația</button>'
+  :'Aici scrii pașii de mână. Citirea automată din telefon e în aplicația Lifebar pentru Android.';
  $('#bgrid').innerHTML=`<div class="tile" style="--c:var(--s)"><small>Pași azi</small><span class="v">${fmt(steps?steps.n:0)}</span><small>din ${fmt(sg)}</small></div>
   <div class="tile" style="--c:var(--h)"><small>Mese sănătoase</small><span class="v">${fmt(doneAmt('meal'))}</span><button class="mini" data-q="meal" data-n="1">+1 masă</button></div>
   <div class="tile" style="--c:var(--h)"><small>2 litri de apă</small><span class="v">${water?'Bifat':'Încă nu'}</span>${water?'':'<button class="mini" data-q="water" data-n="1">Bifează</button>'}</div>
@@ -446,8 +460,79 @@ function renderAcct(){
  else h='<h3>Cont</h3><p class="mut">Fără cont, progresul stă doar pe acest telefon și nu apari în clasament.</p><div class="acts"><button class="btn" data-act="signup">Fă-ți cont</button><button class="btn ghost" data-act="signin">Am deja cont</button></div>';
  $('#acct').innerHTML=h;
 }
+function renderConn(){
+ let h='<h3>Pași din telefon</h3>';
+ if(NATIVE){
+  if(HC.avail===false) h+='<p>Pașii vin din Health Connect, aplicația Google care adună datele de sănătate de pe telefon. Pe telefonul ăsta lipsește sau trebuie actualizată.</p><div class="acts"><button class="btn" data-act="hcset">Instalează Health Connect</button></div>';
+  else if(HC.on) h+=`<p>Conectat la Health Connect. Pașii se iau singuri când deschizi aplicația, inclusiv cei de ieri.</p><p class="mut">Health Connect adună pașii din Samsung Health, Google Fit, Fitbit și din ceas. La Samsung Health, pornește sincronizarea cu Health Connect din setările lui.</p><div class="acts"><button class="btn ghost" data-act="hcsync">Citește acum</button><button class="btn ghost" data-act="hcset">Setări Health Connect</button></div>`;
+  else h+='<p>Lasă Lifebar să citească pașii din Health Connect, ca să nu-i mai scrii de mână.</p><p class="mut">Lifebar citește doar numărul de pași. Nu citește și nu scrie nimic altceva.</p><div class="acts"><button class="btn" data-act="hc">Conectează Health Connect</button></div>';
+ }else if(isAndroid){
+  h+=`<p>Pașii vin singuri din telefon doar în aplicația Lifebar pentru Android. Un site nu are voie să-i citească.</p><div class="acts"><a class="btn" href="${esc(APK)}">Descarcă aplicația</a><button class="btn ghost" data-act="apkhelp">Cum o instalez</button></div>`;
+ }else{
+  h+=`<p class="mut">Pe Android, pașii vin singuri din Health Connect în aplicația Lifebar pentru Android. O descarci din Profil, deschizând ${esc(SITE.replace(/^https?:\/\//,''))} pe telefon. Legătura cu Apple Health vine când aplicația apare în App Store.</p>`;
+ }
+ $('#conn').innerHTML=h;
+}
+function apkHelp(){
+ sheet('Aplicația Lifebar pentru Android',[
+  'Apasă „Descarcă”. Dacă Chrome întreabă, alege „Descarcă oricum”.',
+  'Deschide fișierul lifebar.apk din notificare sau din Descărcări.',
+  'Telefonul cere voie să instaleze aplicații din Chrome: apasă Setări, pornește „Permite din această sursă”, apoi revino.',
+  'Apasă Instalează. Dacă apare Play Protect, alege „Mai multe detalii”, apoi „Instalează oricum”.',
+  'Deschide Lifebar, intră în cont și apasă „Conectează Health Connect” din Profil.'
+ ],'Aplicația nu e încă în Google Play, de aceea Android cere aceste confirmări. Progresul stă în cont, deci folosești același cont și pe site, și în aplicație.','Descarcă',()=>{location.href=APK});
+}
+
+/* ---------- steps from Health Connect (Android app) ---------- */
+const LHC='lifebar.hc';
+const HC={avail:null,on:false,at:0,busy:false};
+async function hcInit(){
+ if(!Health) return;
+ try{HC.avail=!!(await Health.isAvailable()).available}catch(e){HC.avail=false}
+ if(HC.avail&&store.get(LHC)==='1'){
+  try{const s=await Health.checkAuthorization({read:['steps']});HC.on=(s.readAuthorized||[]).includes('steps')}catch(e){HC.on=false}
+  if(!HC.on) store.del(LHC);
+ }
+ render();
+ hcSync(true);
+}
+async function hcConnect(){
+ if(!Health) return;
+ if(!HC.avail) return ask('Lipsește Health Connect','Pașii vin din Health Connect, aplicația Google care adună datele de sănătate de pe telefon. Pe Android 14 sau mai nou e deja în telefon, pe versiuni mai vechi se instalează din Google Play.','','Deschide Health Connect','Renunță',()=>Health.openHealthConnectSettings().catch(()=>toast('Caută „Health Connect” în Google Play.')));
+ let s;
+ try{s=await Health.requestAuthorization({read:['steps']})}catch(e){return toast('Nu am putut deschide Health Connect.')}
+ HC.on=(s.readAuthorized||[]).includes('steps');
+ if(!HC.on){store.del(LHC);render();return toast('Fără acces la pași. Îl poți da oricând din Profil.')}
+ store.set(LHC,'1'); render();
+ const n=await hcSync(true);
+ toast(n?'Gata! Azi ai '+fmt(n)+' pași, luați din telefon.':'Gata! De acum pașii vin singuri din telefon.');
+}
+async function hcSteps(start,end){
+ const r=await Health.queryAggregated({dataType:'steps',startDate:start.toISOString(),endDate:end.toISOString(),bucket:'day',aggregation:'sum'});
+ return Math.round((r.samples||[]).reduce((a,x)=>a+num(x.value),0));
+}
+// Citește pașii de azi și de ieri. Pune pașii doar dacă sunt mai mulți decât cei scriși deja.
+async function hcSync(force){
+ if(!HC.on||!S||HC.busy) return 0;
+ if(!force&&Date.now()-HC.at<60000) return 0;
+ HC.busy=true; HC.at=Date.now();
+ let n=0;
+ try{
+  const now=new Date(), t0=new Date(now.getFullYear(),now.getMonth(),now.getDate()), y0=new Date(t0);
+  y0.setDate(y0.getDate()-1);
+  const y=addDays(today(),-1), yn=await hcSteps(y0,t0), yc=S.days[y]?.e.find(e=>e.a==='steps');
+  if(yn>0&&(!yc||yn>num(yc.n))) log('steps',yn,{day:y,src:'hc',quiet:true});
+  n=await hcSteps(t0,now);
+  const c=dayR(today()).e.find(e=>e.a==='steps');
+  if(n>0&&(!c||n>num(c.n))) log('steps',n,{src:'hc',quiet:true});
+ }catch(e){}
+ HC.busy=false;
+ return n;
+}
+
 function renderMe(){
  renderAcct();
+ renderConn();
  const b=bmi(num($('#pKg').value),num($('#pCm').value));
  $('#pBmi').textContent=b?'IMC '+dec(b)+(b>=30?'. Traseul cu impact redus e recomandat.':'.'):'';
  $('#pSync').textContent=SYNCS[SYNC][2];
@@ -461,9 +546,9 @@ const isIOS=/iphone|ipad|ipod/i.test(UA)||(navigator.platform==='MacIntel'&&navi
 const isAndroid=/android/i.test(UA);
 const inApp=/FBAN|FBAV|FB_IAB|Instagram|WhatsApp|Messenger|Line\/|Snapchat|TikTok|musical_ly|Bytedance|GitHub|Telegram|; wv\)/i.test(UA);
 const iosOther=isIOS&&/CriOS|FxiOS|EdgiOS|OPiOS/.test(UA);
-const siteUrl=()=>location.origin+location.pathname;
+const siteUrl=()=>NATIVE?SITE:location.origin+location.pathname;
 function instInfo(){
- if(standalone()) return null;
+ if(NATIVE||standalone()) return null;
  if(inApp&&(isIOS||isAndroid)) return {t:'Ești în browserul altei aplicații. Deschide Lifebar în '+(isIOS?'Safari':'Chrome')+' ca să-l poți pune pe ecran.',b:'Arată-mi cum'};
  if(deferredPrompt) return {t:isIOS||isAndroid?'Pune Lifebar pe ecranul telefonului, ca pe o aplicație.':'Instalează Lifebar ca aplicație pe calculator.',b:'Instalează'};
  if(isIOS||isAndroid) return {t:'Pune Lifebar pe ecranul telefonului, ca pe o aplicație.',b:'Arată-mi cum'};
@@ -478,8 +563,8 @@ function renderInstall(){
   el.querySelector('[data-inst-t]').textContent=I.t;
   el.querySelector('[data-inst-b]').textContent=I.b;
  });
- const st=standalone();
- $('#pInstTxt').textContent=st?'Lifebar e instalat pe acest telefon.'+(isAndroid?' Ține apăsat pe iconiță pentru scurtături: Adaugă activitate, Locuri și Clasament.':'')
+ const st=NATIVE||standalone();
+ $('#pInstTxt').textContent=NATIVE?'Folosești aplicația Lifebar pentru Android. Trimite linkul prietenilor ca să vă vedeți în clasament.':st?'Lifebar e instalat pe acest telefon.'+(isAndroid?' Ține apăsat pe iconiță pentru scurtături: Adaugă activitate, Locuri și Clasament.':'')
   :I?I.t:'Pe telefon, deschide '+siteUrl().replace(/^https?:\/\//,'')+' în Chrome (Android) sau Safari (iPhone) și pune aplicația pe ecran de acolo.';
  $('#pInstBtn').hidden=st;
  $('#pInstBtn').textContent=!I?'Cum o pun pe telefon':I.b==='Instalează'?'Instalează aplicația':I.b;
@@ -580,6 +665,10 @@ document.addEventListener('click',e=>{
  if(d.delspot) return delSpot(d.delspot);
  if(d.report) return report(d.report);
  if(d.act==='install') return install();
+ if(d.act==='hc') return hcConnect();
+ if(d.act==='hcsync') return hcSync(true).then(n=>toast(HC.on?'Azi: '+fmt(n)+' pași în Health Connect.':'Health Connect nu e conectat.'));
+ if(d.act==='hcset') return Health&&Health.openHealthConnectSettings().catch(()=>toast('Caută „Health Connect” în Google Play.'));
+ if(d.act==='apkhelp') return apkHelp();
  if(d.act==='share') return share();
  if(d.act==='signup') return openAuth('up');
  if(d.act==='signin') return openAuth('in');
@@ -607,7 +696,19 @@ $('#instX').onclick=()=>{store.set(LINST,'1');renderInstall()};
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;renderInstall()});
 window.addEventListener('appinstalled',()=>{deferredPrompt=null;renderInstall()});
 window.addEventListener('online',()=>{if(USER&&S){dirty=true;flush()}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)hcSync()});
+if(AppP){
+ AppP.addListener('backButton',({canGoBack})=>{
+  if(!$('#modal').hidden) return closeM();
+  if(canGoBack) return history.back();
+  if(AUTH&&S){AUTH=false;return render()}
+  if(S&&!AUTH&&VIEW!=='home') return go('home');
+  AppP.minimizeApp().catch(()=>AppP.exitApp());
+ }).catch(()=>{});
+ AppP.addListener('resume',()=>{hcSync();if(VIEW==='board')loadBoard()}).catch(()=>{});
+}
 setInterval(()=>{
+ hcSync();
  if(!S||AUTH||document.hidden||!$('#modal').hidden) return;
  if(VIEW==='home') renderHome();
  else if(VIEW==='board') loadBoard();
@@ -721,6 +822,7 @@ async function report(id){
  const start=new URLSearchParams(location.search).get('v');
  if(['log','board','spots','me'].includes(start)&&S&&!AUTH){history.replaceState(null,'',location.pathname);go(start)}
  else render();
- if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')) navigator.serviceWorker.register('sw.js').catch(()=>{});
+ hcInit();
+ if(!NATIVE&&'serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')) navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
 })();

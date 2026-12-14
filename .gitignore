@@ -1,0 +1,7 @@
+node_modules/
+www/
+_site/
+android-signing/
+*.p12
+*.jks
+*.keystore
