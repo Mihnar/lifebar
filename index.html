@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lifebar</title>
+<meta name="description" content="Health, Stamina și Focus: strânge puncte din sport, mâncat sănătos, meditație și ordine, urcă în niveluri și în clasament.">
+<meta name="theme-color" content="#050506">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Lifebar">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<!-- Reclame: scriptul Google AdSense vine aici, după ce site-ul e aprobat. -->
+<style>
+:root{color-scheme:dark;--bg:#050506;--p:#121214;--p2:#1c1c1f;--line:#2a2a2e;--ink:#f4f4f5;--mut:#9d9da5;--h:#f6a5d6;--s:#6fdac9;--f:#b9a2ff;--gold:#ffd36b;--ok:#86d17f;--dk:#0b0b0c}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Outfit,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(520px 380px at 6% 16%,#f6a5d612,transparent 70%),radial-gradient(560px 420px at 96% 48%,#6fdac90e,transparent 70%),radial-gradient(520px 380px at 14% 94%,#b9a2ff12,transparent 70%)}
+h1{font-size:36px;line-height:1.05;font-weight:700;margin:22px 0 8px}
+h3{font-size:22px;line-height:1.15;font-weight:600;margin:0 0 10px}
+h4{font-size:14px;color:var(--mut);font-weight:500;margin:16px 0 8px}
+p{margin:0 0 10px}
+a{color:var(--f)}
+small{font-size:13px;color:var(--mut);display:block;line-height:1.4}
+.mut{color:var(--mut)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+button{font:inherit;color:inherit;cursor:pointer}
+button:disabled{cursor:default;opacity:.55}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+[hidden]{display:none!important}
+header.top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:10px;min-height:54px;padding:max(8px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 8px max(16px,env(safe-area-inset-left));background:var(--bg);border-bottom:1px solid #1a1a1d}
+.brand{display:flex;align-items:center;gap:8px;font-weight:600;font-size:21px;line-height:1;margin-right:auto}
+.brand svg{width:26px;height:20px;flex:none}
+.pill{font-size:13px;padding:5px 10px;border-radius:99px;background:var(--p2);color:var(--mut);display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.pill::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.pill.on{color:var(--ok)}.pill.err{color:var(--h)}
+main{max-width:560px;margin:0 auto;padding:0 16px calc(104px + env(safe-area-inset-bottom))}
+.card{background:var(--p);border-radius:20px;padding:16px;margin-top:14px}
+.inst{display:flex;align-items:center;gap:12px;border:1px solid var(--line)}
+.inst p{margin:0;flex:1}
+.sec{font-size:20px;font-weight:400;color:var(--mut);margin:26px 4px 10px;line-height:1.2}
+.phead{display:flex;align-items:center;gap:14px;padding:22px 4px 0}
+.nk{font-size:30px;font-weight:700;line-height:1.1;overflow-wrap:anywhere}
+.status{font-size:20px;font-weight:400;line-height:1.3}
+.ava{margin-left:auto;width:62px;height:62px;flex:none;border-radius:50%;display:grid;place-items:center;font-size:27px;font-weight:700;color:var(--dk);background:linear-gradient(140deg,var(--h),var(--f));box-shadow:0 0 0 3px #ffffff1f}
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin:14px 4px 0}
+.meta span{display:inline-flex;align-items:center;gap:6px;font-size:14px;color:var(--mut);background:var(--p);border-radius:99px;padding:6px 12px}
+.meta svg,.scs svg{width:14px;height:14px;fill:var(--gold);flex:none}
+.meta b{color:var(--ink);font-weight:600}
+.sc{background:var(--p);border:1.5px solid transparent;border-radius:24px;margin-bottom:12px}
+.sc.open{background:#0b0b0d;border-color:#8c959a}
+.sch{width:100%;display:flex;align-items:center;gap:12px;background:none;border:0;border-radius:22px;padding:16px 14px 16px 20px;text-align:left}
+.sct{flex:1;display:flex;flex-direction:column;gap:1px}
+.scn{font-size:23px;font-weight:500;color:var(--c);line-height:1.2}
+.scl{font-size:20px;font-weight:300;line-height:1.25}
+.scs{display:flex;align-items:center;gap:5px;font-size:14px;color:var(--mut);margin-top:4px}
+.ring{width:84px;height:84px;flex:none;display:block}
+.ring .trk{fill:none;stroke:#ffffff10;stroke-width:6}
+.ring .arc{fill:none;stroke:color-mix(in srgb,var(--c) 72%,#000);stroke-width:6;stroke-linecap:round}
+.ring .tick{stroke:#fff;stroke-width:3;stroke-linecap:round}
+.ring .ico{fill:var(--c)}
+.win{margin:0 8px 8px;padding:16px 18px 18px;border-radius:18px;background:color-mix(in srgb,var(--c) 7%,#161618)}
+.wt{display:flex;justify-content:space-between;align-items:center;gap:10px;color:var(--c);font-size:20px}
+.wt svg{width:20px;height:20px;fill:var(--c);flex:none}
+.bar{height:9px;border-radius:5px;background:#ffffff14;margin:12px 0 8px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:5px;background:var(--c);transition:width .5s}
+.bar.xp{height:5px;margin-top:16px}
+.bar.xp i{background:#e6e6ec}
+.wrow{display:flex;justify-content:space-between;gap:8px;font-size:14px;color:var(--mut);flex-wrap:wrap}
+.wrow b{color:var(--ink);font-weight:600}
+.wacts{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.bgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tile{background:var(--p2);border-radius:16px;padding:14px;display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.tile small{font-size:14px}
+.tile .v{font-size:28px;font-weight:600;line-height:1.15;color:var(--c,var(--ink))}
+.tile .mini{margin-top:8px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 20px;border:0;border-radius:14px;background:var(--ink);color:var(--dk);font-weight:600;font-size:16px;text-decoration:none;text-align:center}
+.btn.full{width:100%;margin-top:14px}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.linkbtn{background:none;border:0;color:var(--f);min-height:44px;padding:0;font-size:15px;margin-top:8px}
+.mini{min-height:44px;padding:0 16px;border-radius:12px;border:0;background:var(--c,var(--ink));color:var(--dk);font-weight:600;font-size:15px;flex:none}
+.mini.ghost{background:transparent;border:1.5px solid var(--c,var(--line));color:var(--c,var(--ink))}
+.tag{font-size:13px;color:var(--mut);background:var(--p2);border-radius:99px;padding:4px 10px;white-space:nowrap;flex:none}
+.list{list-style:none;margin:0;padding:0}
+.list li{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.list li:first-child{border-top:0}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--c);flex:none}
+.qt{flex:1}
+.ok{width:44px;height:44px;flex:none;display:grid;place-items:center;color:var(--c)}
+.ok svg,.x svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.x{width:44px;height:44px;flex:none;border:0;background:none;color:var(--mut);display:grid;place-items:center}
+.x svg{stroke-width:2.2}
+.pts{font-size:21px;font-weight:600;line-height:1;white-space:nowrap}
+.inl{display:flex;gap:8px;margin:14px 0 8px}
+.inl input{flex:1}
+input,select,textarea{font:inherit;font-size:16px;width:100%;min-height:48px;padding:10px 14px;background:var(--p2);color:var(--ink);border:1px solid var(--line);border-radius:12px}
+textarea{min-height:88px;resize:vertical}
+label.f{display:block;margin:14px 0 0;font-size:14px;color:var(--mut)}
+label.f input,label.f textarea{margin-top:6px;color:var(--ink)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.sw{display:flex;gap:12px;align-items:flex-start;margin-top:16px}
+.sw input{width:24px;height:24px;min-height:0;margin:2px 0 0;accent-color:var(--s);flex:none}
+.pick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.pick button{min-height:72px;border-radius:18px;border:1.5px solid transparent;background:var(--p);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:18px;font-weight:500;color:var(--c)}
+.pick svg{width:22px;height:22px;fill:var(--c)}
+.pick button[aria-pressed=true]{border-color:var(--c);background:color-mix(in srgb,var(--c) 10%,var(--p))}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:44px;padding:0 16px;border-radius:99px;border:1px solid var(--line);background:var(--p);font-size:15px}
+.chip[aria-pressed=true]{background:var(--c);color:var(--dk);border-color:var(--c);font-weight:600}
+.step{display:grid;grid-template-columns:52px minmax(0,1fr) 52px;gap:8px;align-items:center}
+.step>button{height:52px;border-radius:12px;border:1px solid var(--line);background:var(--p2);font-size:24px}
+.amt{display:flex;align-items:center;gap:8px;background:var(--p2);border:1px solid var(--line);border-radius:12px;padding-right:12px}
+.amt input{border:0;background:none;font-size:28px;font-weight:600;text-align:center}
+.amt span{color:var(--mut);font-size:14px;white-space:nowrap}
+.prev{margin:12px 0 0;color:var(--mut)}
+.segc{display:flex;background:var(--p);border-radius:14px;padding:4px;gap:4px;margin-top:10px}
+.segc button{flex:1;min-height:42px;border:0;border-radius:10px;background:transparent;color:var(--mut);font-weight:500;font-size:15px}
+.segc button[aria-pressed=true]{background:var(--ink);color:var(--dk)}
+.lb li{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:10px;align-items:center;padding:12px 6px}
+.lb li.me{background:color-mix(in srgb,var(--f) 14%,transparent);border-radius:14px;border-top-color:transparent}
+.rk{font-size:24px;font-weight:600;line-height:1;color:var(--mut);text-align:center}
+.lb li:first-child .rk{color:var(--gold)}
+.lb b{display:block;font-weight:600;overflow-wrap:anywhere}
+.lvs{display:flex;gap:10px;font-size:13px;font-weight:500;flex-wrap:wrap}
+.spot{background:var(--p);border-radius:20px;overflow:hidden;margin-top:14px}
+.spot img,.noimg{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;background:linear-gradient(160deg,#1d1b26,#121214)}
+.noimg{display:grid;place-items:center;color:var(--f)}
+.noimg svg{width:48px;height:48px;fill:none;stroke:currentColor;stroke-width:1.6}
+.spot .b{padding:14px 16px 16px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+#spPrev{display:block;width:100%;border-radius:12px;margin-top:10px;max-height:240px;object-fit:cover}
+.err{color:var(--h);margin:12px 0 0}
+.msg{color:var(--ok);margin:12px 0 0}
+.empty{text-align:center;padding:28px 16px}
+.empty svg{width:44px;height:44px;fill:none;stroke:var(--f);stroke-width:1.6}
+details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:500}
+.lad{list-style:none;padding:0;margin:0}
+.lad li{padding:7px 0 7px 14px;border-left:3px solid var(--line);font-size:15px;color:var(--mut)}
+.lad li.done{border-color:var(--c);color:var(--ink)}
+.lad li.cur{border-color:var(--gold);color:var(--ink);background:color-mix(in srgb,var(--gold) 9%,transparent)}
+.lad b{font-weight:600;margin-right:6px}
+.how ul,.phone ul{padding-left:20px;margin:8px 0 0}
+.how li,.phone li{margin-bottom:6px}
+.foot{text-align:center;margin-top:24px}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;background:#0a0a0b;border-top:1px solid #1d1d20;padding-bottom:env(safe-area-inset-bottom)}
+.tabs>div{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+.tabs button{min-height:66px;border:0;background:none;color:var(--mut);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:13px}
+.tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tabs button[aria-current=page]{color:var(--ink)}
+.plus{width:50px;height:50px;border-radius:50%;background:var(--ink);color:var(--dk);display:grid;place-items:center;margin-top:-22px;box-shadow:0 6px 18px #000a}
+.plus svg{stroke-width:3}
+#onb,#auth{position:fixed;inset:0;z-index:50;background:var(--bg);overflow:auto}
+#auth{z-index:55}
+.oin{max-width:560px;margin:0 auto;padding:max(24px,env(safe-area-inset-top)) 16px 48px}
+.pv3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:18px 0 6px}
+.pvi{background:var(--p);border-radius:20px;padding:14px 8px 12px;text-align:center;color:var(--c);font-size:17px;font-weight:500}
+.pvi .ring{width:68px;height:68px;margin:0 auto 6px}
+fieldset{border:0;padding:0;margin:22px 0 0}
+legend{display:flex;align-items:center;gap:8px;font-weight:500;font-size:22px;padding:0;margin-bottom:4px;color:var(--c)}
+legend svg{width:22px;height:22px;fill:var(--c)}
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.opt{position:relative}
+.opt input{position:absolute;opacity:0;width:1px;height:1px;min-height:0}
+.opt span{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:99px;border:1px solid var(--line);background:var(--p);cursor:pointer}
+.opt input:checked+span{background:var(--c);color:var(--dk);border-color:var(--c);font-weight:600}
+.opt input:focus-visible+span{outline:3px solid var(--gold);outline-offset:2px}
+.note{margin:10px 0 0;color:var(--gold)}
+#modal{position:fixed;inset:0;z-index:60;background:#000b;display:grid;place-items:end center;padding:16px 16px max(16px,env(safe-area-inset-bottom))}
+.sheet{width:100%;max-width:520px;background:var(--p);border:1px solid var(--line);border-radius:24px;padding:22px}
+.sheet p{font-size:18px}
+.mrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:18px}
+#toast{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--dk);padding:11px 18px;border-radius:14px;font-weight:500;z-index:70;max-width:calc(100% - 32px);box-shadow:0 8px 24px #0009}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+<script src="config.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" defer></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 21.4l-1.5-1.3C5.4 15.4 2 12.3 2 8.5 2 5.4 4.4 3 7.5 3c1.7 0 3.4.8 4.5 2.1C13.1 3.8 14.8 3 16.5 3 19.6 3 22 5.4 22 8.5c0 3.8-3.4 6.9-8.5 11.6L12 21.4z"/></symbol>
+<symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13.5 1.5 4 13.5h6.5l-1.5 9 10-12.5h-6.7z"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 4.5c5.6 0 9.4 4.3 10.6 7.5-1.2 3.2-5 7.5-10.6 7.5S2.6 15.2 1.4 12C2.6 8.8 6.4 4.5 12 4.5zm0 3a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zm0 2.4a2.1 2.1 0 1 1 0 4.2 2.1 2.1 0 0 1 0-4.2z"/></symbol>
+<symbol id="i-glass" viewBox="0 0 24 24"><path d="M6 2h12v2.2c0 2.6-1.7 4.8-4.2 7.8 2.5 3 4.2 5.2 4.2 7.8V22H6v-2.2c0-2.6 1.7-4.8 4.2-7.8C7.7 9 6 6.8 6 4.2zm2.4 2.2c0 1.5.9 2.9 3.6 6.1 2.7-3.2 3.6-4.6 3.6-6.1zM12 15c-2.2 2.6-3.3 3.8-3.5 5h7c-.2-1.2-1.3-2.4-3.5-5z"/></symbol>
+<symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 1.5c.6 3.6 6.5 6.3 6.5 12a6.5 6.5 0 0 1-13 0c0-2.8 1.5-4.7 3-6 .1 2.2 1 3.6 2.4 4.1C10.3 8.6 10 5 12 1.5z"/></symbol>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-trophy" viewBox="0 0 24 24"><path d="M7 4h10v4a5 5 0 0 1-10 0zM7 6H4v1a3 3 0 0 0 3 3m10-4h3v1a3 3 0 0 1-3 3m-5 3v4m-4 3h8"/></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21.5s-7-6.2-7-11.5a7 7 0 0 1 14 0c0 5.3-7 11.5-7 11.5z"/><circle cx="12" cy="10" r="2.6"/></symbol>
+<symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.4-4 4.4-6 8-6s6.6 2 8 6"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+<symbol id="i-logo" viewBox="0 0 26 20"><rect x="1" y="1" width="24" height="4.5" rx="2.25" fill="#f6a5d6"/><rect x="1" y="7.75" width="16" height="4.5" rx="2.25" fill="#6fdac9"/><rect x="1" y="14.5" width="20" height="4.5" rx="2.25" fill="#b9a2ff"/></symbol>
+</svg>
+
+<header class="top">
+  <span class="brand"><svg><use href="#i-logo"/></svg>Lifebar</span>
+  <span id="sync" class="pill">Local</span>
+</header>
+
+<main>
+  <section class="view" id="v-home">
+    <div class="card inst" id="install" hidden>
+      <p id="instText"></p>
+      <button class="mini" id="instBtn" style="--c:var(--ink)">Instalează</button>
+      <button class="x" id="instX" aria-label="Ascunde"><svg><use href="#i-x"/></svg></button>
+    </div>
+    <div id="phead"></div>
+    <h2 class="sec">Fitness</h2>
+    <div id="cards"></div>
+
+    <h2 class="sec">Corp și nutriție</h2>
+    <div class="card">
+      <div class="bgrid" id="bgrid"></div>
+      <form class="inl" id="stepsForm">
+        <input id="stepsIn" type="number" inputmode="numeric" min="0" max="100000" placeholder="Pași azi, ex. 6500" aria-label="Câți pași ai azi">
+        <button class="btn">Salvează</button>
+      </form>
+      <small>Deocamdată scrii pașii de mână. Când aplicația ajunge în App Store și Google Play, vin singuri din Apple Health sau Health Connect.</small>
+    </div>
+
+    <h2 class="sec">Misiunile de azi</h2>
+    <div class="card"><ul class="list" id="quests"></ul></div>
+
+    <h2 class="sec">Probele de nivel</h2>
+    <div class="card">
+      <p class="mut">Strângi XP din activități, apoi treci proba ca să urci. Probele pornesc de la nivelul tău de acum și cresc treptat, pe parcursul a câteva luni.</p>
+      <ul class="list" id="tests"></ul>
+      <details id="ladder"><summary>Vezi tot traseul</summary><div id="ladderBody"></div></details>
+    </div>
+  </section>
+
+  <section class="view" id="v-log" hidden>
+    <h1>Adaugă activitate</h1>
+    <div class="pick">
+      <button data-k="h" style="--c:var(--h)"><svg><use href="#i-heart"/></svg>Health</button>
+      <button data-k="s" style="--c:var(--s)"><svg><use href="#i-bolt"/></svg>Stamina</button>
+      <button data-k="f" style="--c:var(--f)"><svg><use href="#i-eye"/></svg>Focus</button>
+    </div>
+    <p class="mut" id="pickHelp" style="margin-top:10px"></p>
+    <div id="acts"></div>
+    <form class="card" id="actForm" hidden>
+      <h3 id="actName"></h3>
+      <div class="step" id="amtRow">
+        <button type="button" id="minus" aria-label="Mai puțin">−</button>
+        <label class="amt"><input id="amt" type="number" inputmode="decimal" min="0" aria-label="Cantitate"><span id="unit"></span></label>
+        <button type="button" id="plus" aria-label="Mai mult">+</button>
+      </div>
+      <p class="prev" id="prev"></p>
+      <button class="btn full" id="addBtn">Adaugă</button>
+    </form>
+    <div class="card">
+      <h3>Azi</h3>
+      <ul class="list" id="todayLog"></ul>
+    </div>
+    <details class="card how">
+      <summary>Cum se calculează punctele</summary>
+      <ul>
+        <li>Fiecare activitate dă puncte după efort: 10 flotări = 5, 10 minute de meditație = 20, 10.000 de pași = 50.</li>
+        <li>Inelul de azi se umple la obiectivul nivelului tău: 40 de puncte la nivelul 1, cu 10 mai mult la fiecare nivel.</li>
+        <li>Peste dublul obiectivului, activitățile din ziua aceea nu mai dau puncte. Așa nu poți sări peste etape într-o singură zi.</li>
+        <li>Fiecare zi la rând cu inelul plin îți dă +5% la puncte, până la +50%.</li>
+        <li>Ca să urci, ai nevoie de XP și de proba nivelului.</li>
+      </ul>
+    </details>
+  </section>
+
+  <section class="view" id="v-board" hidden>
+    <h1>Clasament</h1>
+    <div class="segc">
+      <button data-p="w" aria-pressed="true">Săptămâna asta</button>
+      <button data-p="t" aria-pressed="false">Total</button>
+    </div>
+    <div class="segc">
+      <button data-s="all" aria-pressed="true">Toate</button>
+      <button data-s="h" aria-pressed="false">Health</button>
+      <button data-s="s" aria-pressed="false">Stamina</button>
+      <button data-s="f" aria-pressed="false">Focus</button>
+    </div>
+    <p class="mut" id="bNote" style="margin-top:14px"></p>
+    <ol class="list lb card" id="board"></ol>
+  </section>
+
+  <section class="view" id="v-spots" hidden>
+    <h1>Locuri de meditație</h1>
+    <p class="mut">Locuri liniștite găsite de comunitate. Mergi acolo, meditează și primești +20 Focus.</p>
+    <button class="btn full" id="spotToggle">Adaugă un loc</button>
+    <form class="card" id="spotForm" hidden>
+      <label class="f">Poză<input id="spPhoto" type="file" accept="image/*"></label>
+      <img id="spPrev" alt="Previzualizare poză" hidden>
+      <label class="f">Nume<input id="spName" maxlength="60" placeholder="ex. Banca de lângă lac"></label>
+      <label class="f">Descriere<textarea id="spDesc" maxlength="280" placeholder="Ce face locul ăsta bun pentru meditat?"></textarea></label>
+      <label class="f">Link Google Maps sau coordonate<input id="spMap" inputmode="url" placeholder="https://maps.app.goo.gl/… sau 44.4268, 26.1025"></label>
+      <small style="margin-top:6px">În Google Maps: ține apăsat pe loc, apoi Distribuie și Copiază linkul.</small>
+      <p class="err" id="spErr" hidden></p>
+      <button class="btn full" id="spSave">Publică locul</button>
+    </form>
+    <div id="spots"></div>
+  </section>
+
+  <section class="view" id="v-me" hidden>
+    <h1>Profil</h1>
+    <div class="card" id="acct"></div>
+    <form class="card" id="profForm">
+      <label class="f">Nume de jucător<input id="pNick" maxlength="24"></label>
+      <div class="row">
+        <label class="f">Greutate (kg)<input id="pKg" type="number" inputmode="decimal" min="30" max="300"></label>
+        <label class="f">Înălțime (cm)<input id="pCm" type="number" inputmode="numeric" min="120" max="230"></label>
+      </div>
+      <label class="sw"><input type="checkbox" id="pLow"><span>Traseu cu impact redus pentru Stamina<small>Mers, bicicletă și înot în loc de alergare până la nivelul 6. Recomandat peste IMC 30.</small></span></label>
+      <p class="note" id="pBmi"></p>
+      <button class="btn full">Salvează</button>
+    </form>
+    <div class="card phone">
+      <h3>Pune aplicația pe telefon</h3>
+      <ul>
+        <li><b>Android, în Chrome:</b> meniul cu trei puncte, apoi Instalează aplicația.</li>
+        <li><b>iPhone, în Safari:</b> butonul Share, apoi Adaugă pe ecranul principal.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Conectări</h3>
+      <ul class="list">
+        <li><span class="qt">Apple Health<small>Pași, mers, alergare și antrenamente de pe iPhone și Apple Watch</small></span><span class="tag">Când apare în App Store</span></li>
+        <li><span class="qt">Health Connect<small>Pași și antrenamente de pe Android, inclusiv din Samsung Health și Google Fit</small></span><span class="tag">Când apare în Google Play</span></li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Ce văd ceilalți</h3>
+      <p>Numele de jucător, nivelurile, punctele și locurile pe care le publici. Greutatea, înălțimea și jurnalul de activități rămân private.</p>
+      <p class="mut" id="pSync"></p>
+    </div>
+    <button class="btn ghost full" id="resetBtn">Șterge progresul și ia-o de la capăt</button>
+    <p class="foot"><a href="privacy.html">Politica de confidențialitate</a></p>
+  </section>
+</main>
+
+<nav class="tabs" aria-label="Navigare">
+  <div>
+    <button data-v="home" aria-current="page"><svg><use href="#i-home"/></svg>Acasă</button>
+    <button data-v="board" aria-current="false"><svg><use href="#i-trophy"/></svg>Clasament</button>
+    <button data-v="log" aria-current="false"><span class="plus"><svg><use href="#i-plus"/></svg></span>Adaugă</button>
+    <button data-v="spots" aria-current="false"><svg><use href="#i-pin"/></svg>Locuri</button>
+    <button data-v="me" aria-current="false"><svg><use href="#i-user"/></svg>Profil</button>
+  </div>
+</nav>
+
+<div id="onb" hidden>
+  <div class="oin">
+    <span class="brand"><svg><use href="#i-logo"/></svg>Lifebar</span>
+    <h1>Fă-ți personajul</h1>
+    <p class="mut">Trei inele care cresc odată cu tine. Health din forță și mâncare sănătoasă, Stamina din cardio și rezistență, Focus din meditație și ordine în jurul tău. Pornești de la nivelul tău real, nu de la al unui atlet.</p>
+    <div class="pv3" id="preview"></div>
+    <form id="onbForm">
+      <label class="f">Nume de jucător<input id="oNick" maxlength="24" autocomplete="nickname" placeholder="Așa apari în clasament"></label>
+      <div class="row">
+        <label class="f">Greutate (kg)<input id="oKg" type="number" inputmode="decimal" min="30" max="300" placeholder="ex. 85"></label>
+        <label class="f">Înălțime (cm)<input id="oCm" type="number" inputmode="numeric" min="120" max="230" placeholder="ex. 178"></label>
+      </div>
+      <p class="note" id="oBmi"></p>
+      <div id="assess"></div>
+      <p class="mut" style="margin-top:22px">Greutatea și înălțimea rămân private. În clasament apar doar numele, nivelurile și punctele.</p>
+      <p class="err" id="oErr" hidden></p>
+      <button class="btn full">Pornește</button>
+    </form>
+  </div>
+</div>
+
+<div id="auth" hidden>
+  <div class="oin">
+    <span class="brand"><svg><use href="#i-logo"/></svg>Lifebar</span>
+    <h1 id="aT">Fă-ți cont</h1>
+    <p class="mut" id="aSub"></p>
+    <div class="pv3" id="aPreview"></div>
+    <div class="segc" id="aTabs">
+      <button data-am="up" aria-pressed="true">Cont nou</button>
+      <button data-am="in" aria-pressed="false">Am deja cont</button>
+    </div>
+    <form id="authForm" novalidate>
+      <label class="f" id="aEmailL">Email<input id="aEmail" type="email" autocomplete="email" inputmode="email"></label>
+      <label class="f" id="aPassL">Parolă<input id="aPass" type="password" autocomplete="new-password" placeholder="Cel puțin 8 caractere"></label>
+      <label class="sw" id="aConsentL"><input type="checkbox" id="aConsent"><span>Sunt de acord cu <a href="privacy.html" target="_blank">politica de confidențialitate</a>, inclusiv cu păstrarea în contul meu a datelor despre activitate și greutate.<small>Trebuie să ai cel puțin 16 ani.</small></span></label>
+      <p class="err" id="aErr" hidden></p>
+      <p class="msg" id="aMsg" hidden></p>
+      <button class="btn full" id="aBtn">Creează cont</button>
+    </form>
+    <button class="linkbtn" id="aForgot" hidden>Am uitat parola</button>
+    <button class="btn ghost full" id="aSkip">Continuă fără cont</button>
+  </div>
+</div>
+
+<div id="modal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="mT">
+    <h3 id="mT"></h3>
+    <p id="mB"></p>
+    <small id="mS"></small>
+    <div class="mrow"><button class="btn ghost" id="mNo">Încă nu</button><button class="btn" id="mOk">Da</button></div>
+  </div>
+</div>
+<div id="toast" role="status" hidden></div>
+</body>
+</html>
