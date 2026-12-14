@@ -10,6 +10,10 @@
       "insetsHandling": "css",
       "style": "DARK",
       "initialViewportFitValueHint": "cover"
+    },
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_lifebar",
+      "iconColor": "#B9A2FF"
     }
   }
 }

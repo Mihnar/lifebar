@@ -7,7 +7,7 @@ const fmt=n=>Math.round(num(n)).toLocaleString('ro-RO');
 const rid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36);
 const uuid=()=>{if(crypto.randomUUID)return crypto.randomUUID();const b=crypto.getRandomValues(new Uint8Array(16));b[6]=b[6]&15|64;b[8]=b[8]&63|128;const h=[...b].map(x=>x.toString(16).padStart(2,'0')).join('');return h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20)};
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v);return true}catch(e){return false}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
-const LS='lifebar.v1', LSP='lifebar.spots.v1', LSKIP='lifebar.skip', LINST='lifebar.inst';
+const LS='lifebar.v1', LSP='lifebar.spots.v1', LSKIP='lifebar.skip', LINST='lifebar.inst', LSETUP='lifebar.setup', LNOTIF='lifebar.notif';
 
 /* ---------- backend ---------- */
 const CFG=window.LIFEBAR_CONFIG||{};
@@ -19,7 +19,7 @@ const PHOTO_RE=/^[0-9a-f-]{36}\/[0-9a-f-]{36}\.jpg$/;
 const CAP=window.Capacitor;
 const NATIVE=!!(CAP&&CAP.isNativePlatform&&CAP.isNativePlatform());
 const plug=n=>NATIVE&&CAP.registerPlugin?CAP.registerPlugin(n):null;
-const Health=plug('Health'), AppP=plug('App');
+const Health=plug('Health'), AppP=plug('App'), Launch=plug('AppLauncher'), Notif=plug('LocalNotifications');
 const SITE=CFG.siteUrl||location.origin+location.pathname;
 const APK=SITE+'lifebar.apk';
 
@@ -366,7 +366,7 @@ function renderHome(){
  const W=dayWindow();
  $('#cards').innerHTML=K.map(k=>card(k,D,W)).join('');
  const steps=D.e.find(e=>e.a==='steps'),sg=Math.min(4000+1000*(S.lvl.s-1),12000),water=D.e.some(e=>e.a==='water'),b=bmi(S.kg,S.cm);
- $('#stepsNote').innerHTML=NATIVE?(HC.on?'Pașii vin singuri din Health Connect, de fiecare dată când deschizi aplicația.':HC.avail===null?'':'Pașii pot veni singuri din telefon. <button class="linkbtn" data-act="hc">Conectează Health Connect</button>')
+ $('#stepsNote').innerHTML=NATIVE?(HC.on?'Pașii vin singuri din Health Connect, de fiecare dată când deschizi aplicația.':HC.avail===null?'':'Pașii pot veni singuri din telefon. <button class="linkbtn" data-act="setup">Pornește-i într-un minut</button>')
   :isAndroid?'Aici scrii pașii de mână. În aplicația Lifebar pentru Android vin singuri din telefon. <button class="linkbtn" data-act="apkhelp">Ia aplicația</button>'
   :'Aici scrii pașii de mână. Citirea automată din telefon e în aplicația Lifebar pentru Android.';
  $('#bgrid').innerHTML=`<div class="tile" style="--c:var(--s)"><small>Pași azi</small><span class="v">${fmt(steps?steps.n:0)}</span><small>din ${fmt(sg)}</small></div>
@@ -463,8 +463,8 @@ function renderAcct(){
 function renderConn(){
  let h='<h3>Pași din telefon</h3>';
  if(NATIVE){
-  if(HC.avail===false) h+='<p>Pașii vin din Health Connect, aplicația Google care adună datele de sănătate de pe telefon. Pe telefonul ăsta lipsește sau trebuie actualizată.</p><div class="acts"><button class="btn" data-act="hcset">Instalează Health Connect</button></div>';
-  else if(HC.on) h+=`<p>Conectat la Health Connect. Pașii se iau singuri când deschizi aplicația, inclusiv cei de ieri.</p><p class="mut">Health Connect adună pașii din Samsung Health, Google Fit, Fitbit și din ceas. La Samsung Health, pornește sincronizarea cu Health Connect din setările lui.</p>${HC.err?'<p class="err">Ultima citire nu a mers: '+esc(HC.err)+'</p>':''}<div class="acts"><button class="btn ghost" data-act="hcsync">Citește acum</button><button class="btn ghost" data-act="hcdiag">Verifică pașii</button><button class="btn ghost" data-act="hcset">Setări Health Connect</button></div>`;
+  if(HC.avail===false) h+='<p>Pașii vin din Health Connect, aplicația Google care adună datele de sănătate de pe telefon. Pe telefonul ăsta lipsește sau trebuie actualizată.</p><div class="acts"><button class="btn" data-act="g-hcinstall">Instalează Health Connect</button></div>';
+  else if(HC.on) h+=`<p>Conectat la Health Connect. Pașii se iau singuri când deschizi aplicația, inclusiv cei de ieri.</p><p class="mut">Health Connect adună pașii din Samsung Health, Google Fit, Fitbit și din ceas. La Samsung Health, pornește sincronizarea cu Health Connect din setările lui.</p>${HC.err?'<p class="err">Ultima citire nu a mers: '+esc(HC.err)+'</p>':''}<div class="acts"><button class="btn ghost" data-act="hcsync">Citește acum</button><button class="btn ghost" data-act="hcdiag">Verifică pașii</button><button class="btn ghost" data-act="setup">Ghid de pornire</button></div>`;
   else h+='<p>Lasă Lifebar să citească pașii din Health Connect, ca să nu-i mai scrii de mână.</p><p class="mut">Lifebar citește doar numărul de pași. Nu citește și nu scrie nimic altceva.</p><div class="acts"><button class="btn" data-act="hc">Conectează Health Connect</button><button class="btn ghost" data-act="hcdiag">Verifică pașii</button></div>';
  }else if(isAndroid){
   h+=`<p>Pașii vin singuri din telefon doar în aplicația Lifebar pentru Android. Un site nu are voie să-i citească.</p><div class="acts"><a class="btn" href="${esc(APK)}">Descarcă aplicația</a><button class="btn ghost" data-act="apkhelp">Cum o instalez</button></div>`;
@@ -493,19 +493,9 @@ async function hcInit(){
   try{const s=await Health.checkAuthorization({read:['steps']});HC.on=(s.readAuthorized||[]).includes('steps')}catch(e){HC.on=false}
   if(!HC.on) store.del(LHC);
  }
+ if(HC.avail===false||(store.get(LSETUP)==='done'&&!HC.on)) planReminder(false);
  render();
  hcSync(true);
-}
-async function hcConnect(){
- if(!Health) return;
- if(!HC.avail) return ask('Lipsește Health Connect','Pașii vin din Health Connect, aplicația Google care adună datele de sănătate de pe telefon. Pe Android 14 sau mai nou e deja în telefon, pe versiuni mai vechi se instalează din Google Play.','','Deschide Health Connect','Renunță',()=>Health.openHealthConnectSettings().catch(()=>toast('Caută „Health Connect” în Google Play.')));
- let s;
- try{s=await Health.requestAuthorization({read:['steps']})}catch(e){return toast('Nu am putut deschide Health Connect.')}
- HC.on=(s.readAuthorized||[]).includes('steps');
- if(!HC.on){store.del(LHC);render();return toast('Fără acces la pași. Îl poți da oricând din Profil.')}
- store.set(LHC,'1'); render();
- const n=await hcSync(true);
- toast(n?'Gata! Azi ai '+fmt(n)+' pași, luați din telefon.':'Gata! De acum pașii vin singuri din telefon.');
 }
 const errMsg=e=>String(e&&e.message||e||'eroare necunoscută').slice(0,200);
 // Pașii dintr-un interval, pe două căi:
@@ -514,7 +504,7 @@ const errMsg=e=>String(e&&e.message||e||'eroare necunoscută').slice(0,200);
 // Folosim valoarea mai mare, ca să nu rămână 0 dacă una dintre căi nu merge.
 async function hcSteps(start,end,full){
  const range={dataType:'steps',startDate:start.toISOString(),endDate:end.toISOString()};
- const out={n:0,agg:null,raw:null,src:{},count:0,err:''};
+ const out={n:0,agg:null,raw:null,src:{},top:'',count:0,err:''};
  try{
   const r=await Health.queryAggregated({...range,bucket:'day',aggregation:'sum'});
   out.agg=Math.round((r.samples||[]).reduce((a,x)=>a+num(x.value),0));
@@ -522,9 +512,12 @@ async function hcSteps(start,end,full){
  if(full||!out.agg){
   try{
    const r=await Health.readSamples({...range,limit:5000});
-   for(const s of r.samples||[]){const k=s.sourceName||s.sourceId||'necunoscut';out.src[k]=(out.src[k]||0)+num(s.value);out.count++}
-   const v=Object.values(out.src);
-   out.raw=v.length?Math.round(Math.max(...v)):0;
+   for(const s of r.samples||[]){
+    const dev=s.sourceName&&s.sourceName!==s.sourceId?' ('+s.sourceName+')':'';
+    const k=appName(s.sourceId)+dev;out.src[k]=(out.src[k]||0)+num(s.value);out.count++;
+   }
+   const v=Object.entries(out.src).sort((x,y)=>y[1]-x[1]);
+   out.raw=v.length?Math.round(v[0][1]):0; out.top=v.length?v[0][0]:'';
   }catch(e){out.err+=(out.err?' · ':'')+'Înregistrări: '+errMsg(e)}
  }
  out.n=Math.max(out.agg||0,out.raw||0);
@@ -545,6 +538,8 @@ async function hcSync(force){
   n=tr.n; HC.err=tr.n?'':tr.err;
   const c=dayR(today()).e.find(e=>e.a==='steps');
   if(n>0&&(!c||n>num(c.n))) log('steps',n,{src:'hc',quiet:true});
+  // Dimineața ajung și pașii de ieri; de la prânz încolo așteptăm pași de azi.
+  planReminder(n>0||(yr.n>0&&now.getHours()<12));
  }catch(e){HC.err=errMsg(e)}
  HC.busy=false;
  if(VIEW==='me'&&S&&!AUTH) renderConn();
@@ -578,6 +573,154 @@ async function hcDiag(){
  else tip='Totul pare în regulă. Dacă cifra diferă de cea din aplicația ta de sănătate, aceea mai are pași netrimiși în Health Connect; se actualizează în câteva minute.';
  HC.at=0; hcSync(true);
  sheet('Verificarea pașilor',L,tip,'Setări Health Connect',()=>Health.openHealthConnectSettings().catch(()=>toast('Caută „Health Connect” în Google Play.')));
+}
+
+/* ---------- first-run guide (Android app) ---------- */
+const FIT=[
+ {pkg:'com.sec.android.app.shealth',name:'Samsung Health',how:['Apasă „Deschide Samsung Health”.','Sus, în dreapta, apasă ⋮ sau ≡, apoi Setări.','Intră la Health Connect și permite-i lui Samsung Health să scrie Pași. Poți alege și „Permite tot”.','Revino în Lifebar. Verific singur dacă au venit pașii.']},
+ {pkg:'com.google.android.apps.fitness',name:'Google Fit',how:['Apasă „Deschide Google Fit”.','Jos, apasă Profil, apoi rotița de setări de sus.','Apasă „Gestionează Health Connect” și pornește sincronizarea.','Revino în Lifebar. Verific singur dacă au venit pașii.']},
+ {pkg:'com.fitbit.FitbitMobile',name:'Fitbit',how:['Apasă „Deschide Fitbit”.','Apasă poza ta de profil, apoi Setări aplicație.','Intră la Health Connect și pornește sincronizarea.','Revino în Lifebar. Verific singur dacă au venit pașii.']}
+];
+const FITX=['Deschide aplicația în care vezi pașii.','Caută în setările ei „Health Connect”.','Permite-i să scrie Pași în Health Connect.','Revino în Lifebar. Verific singur dacă au venit pașii.'];
+const APPN={'com.google.android.apps.healthdata':'Health Connect','com.xiaomi.wearable':'Mi Fitness','com.huawei.health':'Huawei Health'};
+function appName(p){const a=FIT.find(x=>x.pkg===p);return a?a.name:APPN[p]||p||'necunoscut'}
+const G={open:false,auto:false,want:false,apps:null,app:'',steps:0,day:'',src:'',err:'',denied:false,perm:'',busy:false,timer:0,now:0};
+const notifOn=()=>store.get(LNOTIF)==='1'&&G.perm==='granted';
+async function openSetup(){
+ if(!NATIVE||!Health) return;
+ if(!S||AUTH){G.want=true;return}
+ G.want=false; G.auto=true;
+ if(G.open) return;
+ G.open=true; G.err=''; G.denied=false; G.now=0; G.steps=0; G.day=''; G.src='';
+ render(); $('#setup').scrollTo(0,0);
+ if(G.apps===null){
+  G.apps=[];
+  if(Launch) for(const a of FIT){try{if((await Launch.canOpenUrl({url:a.pkg})).value)G.apps.push(a.pkg)}catch(e){}}
+  if(!G.app) G.app=G.apps[0]||'';
+ }
+ await gRefresh();
+}
+// Reverifică tot, de exemplu când revii în Lifebar din Samsung Health sau din Health Connect.
+async function gRefresh(){
+ if(!G.open) return;
+ try{HC.avail=!!(await Health.isAvailable()).available}catch(e){HC.avail=false}
+ if(HC.avail){
+  try{const r=await Health.checkAuthorization({read:['steps']});HC.on=(r.readAuthorized||[]).includes('steps')}catch(e){}
+  if(HC.on) store.set(LHC,'1');
+ }
+ if(Notif){try{G.perm=(await Notif.checkPermissions()).display}catch(e){G.perm=''}}
+ renderSetup();
+ gCheck();
+}
+// Caută pași de azi, apoi de ieri. Cât timp nu vin, reîncearcă la 5 secunde.
+async function gCheck(){
+ if(!G.open||!HC.on||G.busy||G.steps>0) return gTimer();
+ G.busy=true;
+ try{
+  const now=new Date(), t0=new Date(now.getFullYear(),now.getMonth(),now.getDate()), y0=new Date(t0);
+  y0.setDate(y0.getDate()-1);
+  let r=await hcSteps(t0,now,true), day='azi';
+  if(!r.n){const ry=await hcSteps(y0,t0,true);if(ry.n){r=ry;day='ieri'}}
+  G.err=r.n?'':r.err;
+  if(r.n){G.steps=r.n;G.day=day;G.src=r.top.replace(/ \(.*\)$/,'');HC.at=0;hcSync(true);toast('Merge! Pașii vin din telefon.')}
+ }catch(e){G.err=errMsg(e)}
+ G.busy=false;
+ renderSetup(); gTimer();
+}
+function gTimer(){
+ clearTimeout(G.timer);
+ if(G.open&&HC.on&&!G.steps&&!document.hidden) G.timer=setTimeout(gCheck,5000);
+}
+function closeSetup(){
+ G.open=false; clearTimeout(G.timer);
+ store.set(LSETUP,G.steps>0?'done':'later');
+ render();
+}
+function renderSetup(){
+ $('#setup').hidden=!(G.open&&S&&!AUTH);
+ if(!G.open) return;
+ const s1=!!(HC.avail&&HC.on), s3=G.steps>0, s4=!Notif||store.get(LNOTIF)==='0'||notifOn();
+ const now=!s1?1:!s3?2:!s4?4:0;
+ const app=FIT.find(x=>x.pkg===G.app)||null;
+ const li=(n,st,title,sub,body)=>`<li class="gs ${st}" data-gs="${n}"><div class="gh"><span class="gn" aria-hidden="true">${st==='done'?'✓':n}</span><span><b>${title}</b>${sub?'<small>'+sub+'</small>':''}</span></div>${body?'<div class="gb">'+body+'</div>':''}</li>`;
+ let h='', b='';
+ // 1. Lifebar are voie să citească pașii
+ if(!s1){
+  if(HC.avail===null) b='<p class="wait"><i class="pulse"></i>Caut Health Connect pe telefon…</p>';
+  else if(!HC.avail) b='<p>Pașii trec prin Health Connect, aplicația Google pentru datele de sănătate. Pe telefonul tău lipsește sau trebuie actualizată.</p><div class="acts"><button class="btn" data-act="g-hcinstall">Instalează Health Connect</button></div><small>După instalare, revino aici.</small>';
+  else b='<p>Apasă butonul, apoi în fereastra Health Connect pornește Pași și apasă Permite. Lifebar citește doar numărul de pași.</p><div class="acts"><button class="btn" data-act="g-perm">Permite pașii</button></div>'
+   +(G.denied?'<p class="err">Accesul nu a fost dat. Dacă fereastra nu mai apare, deschide Setări Health Connect → Permisiuni aplicații → Lifebar și pornește Pași.</p><div class="acts"><button class="btn ghost" data-act="hcset">Setări Health Connect</button></div>':'');
+ }
+ h+=li(1,s1?'done':'now','Dă-i voie lui Lifebar la pași',s1?'Acces dat în Health Connect.':'',b);
+ // 2. aplicația de pași îi trimite în Health Connect
+ b='';
+ if(s1&&!s3){
+  if(G.apps&&G.apps.length>1) b+='<div class="segc">'+G.apps.map(p=>`<button data-gapp="${esc(p)}" aria-pressed="${p===G.app}">${esc(appName(p))}</button>`).join('')+'</div>';
+  b+='<ol class="steps">'+(app?app.how:FITX).map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol>';
+  b+='<div class="acts">'+(app?`<button class="btn" data-act="g-open">Deschide ${esc(app.name)}</button>`:'')+'<button class="btn ghost" data-act="hcset">Setări Health Connect</button></div>';
+  b+='<small>Numele meniurilor pot diferi puțin de la o versiune la alta.</small>';
+ }
+ h+=li(2,s3?'done':s1?'now':'todo',esc(app?app.name:'Aplicația ta de pași')+' trimite pașii',s3?'Merge.':'',b);
+ // 3. verificare
+ b='';
+ if(s1&&!s3){
+  b='<p class="wait"><i class="pulse"></i>Aștept pașii. Verific singur la câteva secunde.</p><small>'+(app?esc(app.name)+' trimite pașii când îl deschizi sau la câteva minute.':'Pașii ajung când aplicația ta îi trimite, de obicei în câteva minute.')+' Dacă azi ai 0 pași, fă câțiva cu telefonul la tine.</small>'
+   +(G.err?'<p class="err">Ultima verificare nu a mers: '+esc(G.err)+'</p>':'')
+   +'<div class="acts"><button class="btn ghost" data-act="g-check">Verifică acum</button><button class="btn ghost" data-act="hcdiag">Vezi detalii</button></div>';
+ }
+ h+=li(3,s3?'done':s1?'now':'todo','Verific că ajung pașii',s3?'Am primit '+fmt(G.steps)+' pași de '+G.day+(G.src?', de la '+esc(G.src):'')+'.':'',b);
+ // 4. anunțul
+ if(Notif){
+  b='';
+  if(now===4) b='<p>Dacă într-o zi nu mai ajung pași în Lifebar, telefonul îți arată o notificare care te aduce aici. Doar atât.</p><div class="acts"><button class="btn" data-act="g-notif">Pornește anunțul</button><button class="btn ghost" data-act="g-nonotif">Nu, mulțumesc</button></div>'
+   +(G.perm==='denied'?'<p class="err">Notificările sunt oprite pentru Lifebar. Pornește-le din Setări → Aplicații → Lifebar → Notificări, apoi apasă din nou.</p>':'');
+  h+=li(4,s4?'done':now===4?'now':'todo','Anunță-mă dacă pașii se opresc',s4?(notifOn()?'Pornit.':'Fără anunțuri.'):'',b);
+ }
+ $('#gSteps').innerHTML=h;
+ $('#gAll').hidden=!!now;
+ $('#gDone').hidden=!s3; $('#gLater').hidden=s3;
+ if(now&&G.now&&now!==G.now){const el=$(`[data-gs="${now}"]`);if(el)el.scrollIntoView({block:'center',behavior:'smooth'})}
+ G.now=now;
+}
+async function gPerm(){
+ let r;
+ try{r=await Health.requestAuthorization({read:['steps']})}catch(e){return toast('Nu am putut deschide Health Connect.')}
+ HC.on=(r.readAuthorized||[]).includes('steps');
+ G.denied=!HC.on;
+ if(HC.on){store.set(LHC,'1');toast('Acces dat. Acum verific pașii.')}
+ renderSetup(); gCheck();
+}
+async function openApp(url){
+ if(!Launch) throw new Error('fără AppLauncher');
+ const r=await Launch.openUrl({url});
+ if(!r.completed) throw new Error('nu s-a deschis');
+}
+function hcInstall(){
+ Health.openHealthConnectSettings()
+  .catch(()=>openApp('market://details?id=com.google.android.apps.healthdata'))
+  .catch(()=>{location.href='https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata'});
+}
+async function gNotif(){
+ try{G.perm=(await Notif.requestPermissions()).display}catch(e){G.perm='denied'}
+ if(G.perm==='granted'){store.set(LNOTIF,'1');toast('Anunțul e pornit.');HC.at=0;hcSync(true)}
+ renderSetup();
+}
+// Anunțul „pașii nu mai vin”. Telefonul nu poate citi pașii cu Lifebar închis, așa că anunțul
+// se programează pentru a doua zi la prânz când Lifebar nu vede pași și se anulează când îi vede.
+const REM=7001;
+const notifChannel=()=>Notif.createChannel({id:'pasi',name:'Pașii din telefon',description:'Anunț când pașii nu mai ajung în Lifebar',importance:3,visibility:1});
+async function planReminder(ok){
+ if(!Notif||store.get(LNOTIF)!=='1') return;
+ try{
+  if(ok){await Notif.cancel({notifications:[{id:REM}]});return}
+  const {notifications=[]}=await Notif.getPending();
+  if(notifications.some(x=>x.id===REM)) return;
+  await notifChannel();
+  const at=new Date(); at.setDate(at.getDate()+1); at.setHours(12,0,0,0);
+  await Notif.schedule({notifications:[{id:REM,channelId:'pasi',title:'Pașii nu mai ajung în Lifebar',
+   body:HC.on?'De ieri n-a venit niciun pas din telefon. Atinge și verificăm împreună într-un minut.':'Lifebar nu are voie să citească pașii. Atinge ca să repornești legătura.',
+   schedule:{at,allowWhileIdle:true},extra:{go:'setup'}}]});
+ }catch(e){}
 }
 
 function renderMe(){
@@ -645,6 +788,8 @@ async function share(){
 function render(){
  $('#auth').hidden=!AUTH;
  $('#onb').hidden=AUTH||!!S;
+ if(NATIVE&&S&&!AUTH&&!G.open&&(G.want||(!G.auto&&HC.avail!==null&&!store.get(LSETUP)))) openSetup();
+ renderSetup();
  renderInstall();
  if(!S||AUTH) return;
  ({home:renderHome,log:renderLog,board:renderBoard,spots:renderSpots,me:renderMe})[VIEW]();
@@ -714,8 +859,15 @@ document.addEventListener('click',e=>{
  if(d.ci) return checkin(d.ci);
  if(d.delspot) return delSpot(d.delspot);
  if(d.report) return report(d.report);
+ if(d.gapp){G.app=d.gapp;return renderSetup()}
  if(d.act==='install') return install();
- if(d.act==='hc') return hcConnect();
+ if(d.act==='hc'||d.act==='setup') return openSetup();
+ if(d.act==='g-perm') return gPerm();
+ if(d.act==='g-hcinstall') return hcInstall();
+ if(d.act==='g-open'){const a=FIT.find(x=>x.pkg===G.app);return a&&openApp(a.pkg).catch(()=>toast('Nu am putut deschide '+a.name+'. Deschide-l din meniul telefonului.'))}
+ if(d.act==='g-check'){G.err='';return gCheck()}
+ if(d.act==='g-notif') return gNotif();
+ if(d.act==='g-nonotif'){store.set(LNOTIF,'0');return renderSetup()}
  if(d.act==='hcsync') return hcSync(true).then(n=>toast(!HC.on?'Health Connect nu e conectat.':n?'Azi: '+fmt(n)+' pași în Health Connect.':HC.err?'Citirea pașilor nu a mers. Apasă „Verifică pașii”.':'Health Connect nu are pași de azi. Apasă „Verifică pașii”.'));
  if(d.act==='hcdiag') return hcDiag();
  if(d.act==='hcset') return Health&&Health.openHealthConnectSettings().catch(()=>toast('Caută „Health Connect” în Google Play.'));
@@ -747,16 +899,19 @@ $('#instX').onclick=()=>{store.set(LINST,'1');renderInstall()};
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;renderInstall()});
 window.addEventListener('appinstalled',()=>{deferredPrompt=null;renderInstall()});
 window.addEventListener('online',()=>{if(USER&&S){dirty=true;flush()}});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)hcSync()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)return;hcSync();if(G.open)gRefresh()});
+$('#gDone').onclick=closeSetup; $('#gLater').onclick=closeSetup;
+if(Notif) Notif.addListener('localNotificationActionPerformed',e=>{if(e&&e.notification&&e.notification.extra&&e.notification.extra.go==='setup')openSetup()}).catch(()=>{});
 if(AppP){
  AppP.addListener('backButton',({canGoBack})=>{
   if(!$('#modal').hidden) return closeM();
+  if(G.open) return closeSetup();
   if(canGoBack) return history.back();
   if(AUTH&&S){AUTH=false;return render()}
   if(S&&!AUTH&&VIEW!=='home') return go('home');
   AppP.minimizeApp().catch(()=>AppP.exitApp());
  }).catch(()=>{});
- AppP.addListener('resume',()=>{hcSync();if(VIEW==='board')loadBoard()}).catch(()=>{});
+ AppP.addListener('resume',()=>{hcSync();if(G.open)gRefresh();if(VIEW==='board')loadBoard()}).catch(()=>{});
 }
 setInterval(()=>{
  hcSync();

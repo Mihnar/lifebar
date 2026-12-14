@@ -36,9 +36,20 @@
         </provider>
     </application>
 
+    <!-- Aplicațiile de pași pe care ghidul le poate deschide, și Health Connect. -->
+    <queries>
+        <package android:name="com.sec.android.app.shealth" />
+        <package android:name="com.google.android.apps.fitness" />
+        <package android:name="com.fitbit.FitbitMobile" />
+        <package android:name="com.google.android.apps.healthdata" />
+    </queries>
+
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- Anunțul „pașii nu mai vin” nu are nevoie de oră exactă. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" tools:node="remove" />
 
     <!-- Health Connect: Lifebar citește doar pașii. Restul permisiunilor declarate de modul sunt scoase. -->
     <uses-permission android:name="android.permission.health.READ_STEPS" />
