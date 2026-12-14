@@ -454,14 +454,57 @@ function renderMe(){
 }
 function fillProf(){$('#pNick').value=S.nick;$('#pKg').value=S.kg||'';$('#pCm').value=S.cm||'';$('#pLow').checked=S.low}
 
+/* ---------- install on the phone ---------- */
+const UA=navigator.userAgent;
 const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
-const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent);
+const isIOS=/iphone|ipad|ipod/i.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const isAndroid=/android/i.test(UA);
+const inApp=/FBAN|FBAV|FB_IAB|Instagram|WhatsApp|Messenger|Line\/|Snapchat|TikTok|musical_ly|Bytedance|GitHub|Telegram|; wv\)/i.test(UA);
+const iosOther=isIOS&&/CriOS|FxiOS|EdgiOS|OPiOS/.test(UA);
+const siteUrl=()=>location.origin+location.pathname;
+function instInfo(){
+ if(standalone()) return null;
+ if(inApp&&(isIOS||isAndroid)) return {t:'Ești în browserul altei aplicații. Deschide Lifebar în '+(isIOS?'Safari':'Chrome')+' ca să-l poți pune pe ecran.',b:'Arată-mi cum'};
+ if(deferredPrompt) return {t:isIOS||isAndroid?'Pune Lifebar pe ecranul telefonului, ca pe o aplicație.':'Instalează Lifebar ca aplicație pe calculator.',b:'Instalează'};
+ if(isIOS||isAndroid) return {t:'Pune Lifebar pe ecranul telefonului, ca pe o aplicație.',b:'Arată-mi cum'};
+ return null;
+}
 function renderInstall(){
- const show=!!S&&!AUTH&&!standalone()&&!store.get(LINST)&&(deferredPrompt||isIOS);
- $('#install').hidden=!show;
- if(!show) return;
- $('#instText').textContent=deferredPrompt?'Pune Lifebar pe ecranul telefonului, ca pe o aplicație.':'Pe iPhone: apasă Share în Safari, apoi Adaugă pe ecranul principal.';
- $('#instBtn').hidden=!deferredPrompt;
+ const I=instInfo();
+ $$('[data-inst]').forEach(el=>{
+  const show=!!I&&(el.id!=='install'||(!!S&&!AUTH&&!store.get(LINST)));
+  el.hidden=!show;
+  if(!show) return;
+  el.querySelector('[data-inst-t]').textContent=I.t;
+  el.querySelector('[data-inst-b]').textContent=I.b;
+ });
+ const st=standalone();
+ $('#pInstTxt').textContent=st?'Lifebar e instalat pe acest telefon.'+(isAndroid?' Ține apăsat pe iconiță pentru scurtături: Adaugă activitate, Locuri și Clasament.':'')
+  :I?I.t:'Pe telefon, deschide '+siteUrl().replace(/^https?:\/\//,'')+' în Chrome (Android) sau Safari (iPhone) și pune aplicația pe ecran de acolo.';
+ $('#pInstBtn').hidden=st;
+ $('#pInstBtn').textContent=!I?'Cum o pun pe telefon':I.b==='Instalează'?'Instalează aplicația':I.b;
+}
+async function install(){
+ if(deferredPrompt&&!inApp){
+  const p=deferredPrompt;deferredPrompt=null;
+  p.prompt();
+  let ch=null;try{ch=await p.userChoice}catch(e){}
+  renderInstall();
+  if(ch&&ch.outcome==='accepted') toast('Gata! Găsești Lifebar pe ecranul telefonului.');
+  return;
+ }
+ const why='Browserul din WhatsApp, Instagram sau Facebook nu poate pune aplicații pe ecran.';
+ if(inApp&&isAndroid) return sheet('Deschide în Chrome',['Apasă butonul de mai jos ca să deschizi Lifebar în Chrome.','Dacă nu se întâmplă nimic, apasă meniul ⋮ din colțul de sus și alege „Deschide în Chrome” sau „Deschide în browser”.','În Chrome, apasă Instalează.'],why,'Deschide în Chrome',()=>{location.href='intent://'+location.host+location.pathname+'#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url='+encodeURIComponent(siteUrl())+';end'});
+ if(inApp&&isIOS) return sheet('Deschide în Safari',['Apasă butonul ⋯ sau iconița cu busola din colțul ecranului.','Alege „Deschide în Safari”.','În Safari, apasă Share, apoi „Adaugă pe ecranul principal”.'],why);
+ if(iosOther) return sheet('Pune Lifebar pe ecran',['Apasă butonul Share, pătratul cu săgeată în sus, de lângă bara de adresă.','Alege „Adaugă pe ecranul principal”. Dacă nu apare, deschide linkul în Safari.','Apasă „Adaugă”.'],'Apoi deschide Lifebar din iconița de pe ecran.');
+ if(isIOS) return sheet('Pune Lifebar pe ecran',['Apasă butonul Share din Safari: pătratul cu săgeată în sus. Pe iOS 26 îl găsești în meniul ⋯ din bara de jos.','Derulează și alege „Adaugă pe ecranul principal”.','Apasă „Adaugă”.'],'Apoi deschide Lifebar din iconița de pe ecran. Pornește pe tot ecranul, ca o aplicație.');
+ if(isAndroid) return sheet('Pune Lifebar pe ecran',['Apasă meniul ⋮ din colțul din dreapta sus al Chrome.','Alege „Instalează aplicația” sau „Adaugă pe ecranul de pornire”.','Confirmă cu „Instalează”.'],'Pe Samsung Internet: meniul ≡, apoi „Adaugă pagina la” și „Ecran de pornire”.');
+ return sheet('Pune Lifebar pe telefon',['Deschide pe telefon '+siteUrl().replace(/^https?:\/\//,'')+'. Cel mai simplu e să-ți trimiți linkul cu butonul „Trimite linkul”.','Pe Android, în Chrome: apasă Instalează.','Pe iPhone, în Safari: Share, apoi „Adaugă pe ecranul principal”.'],'Pe calculator, în Chrome sau Edge, poți instala Lifebar din iconița de instalare din bara de adresă.');
+}
+async function share(){
+ const url=siteUrl(), text='Hai în Lifebar: Health, Stamina și Focus din sport, mâncat sănătos și meditație. Vezi cine urcă mai repede în clasament.';
+ if(navigator.share){try{await navigator.share({title:'Lifebar',text,url})}catch(e){}return}
+ try{await navigator.clipboard.writeText(url);toast('Linkul e copiat. Lipește-l într-un mesaj.')}catch(e){toast(url)}
 }
 
 function render(){
@@ -484,9 +527,17 @@ function go(v){
 /* ---------- ui helpers ---------- */
 function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(toast.tm);toast.tm=setTimeout(()=>t.hidden=true,2800)}
 function ask(title,body,sm,ok,no,fn){
- $('#mT').textContent=title;$('#mB').textContent=body;$('#mS').textContent=sm;$('#mOk').textContent=ok;$('#mNo').textContent=no;
+ $('#mT').textContent=title;$('#mB').textContent=body;$('#mB').hidden=false;$('#mL').hidden=true;$('#mS').textContent=sm;
+ $('#mOk').hidden=false;$('#mOk').textContent=ok;$('#mNo').textContent=no;$('.mrow').classList.remove('one');
  $('#modal').hidden=false;$('#mOk').focus();
  $('#mOk').onclick=()=>{closeM();fn()};
+}
+function sheet(title,steps,sm,ok,fn){
+ $('#mT').textContent=title;$('#mB').hidden=true;$('#mS').textContent=sm||'';
+ $('#mL').innerHTML=steps.map(s=>`<li>${esc(s)}</li>`).join('');$('#mL').hidden=false;
+ $('#mOk').hidden=!ok;$('#mNo').textContent=ok?'Închide':'Am înțeles';$('.mrow').classList.toggle('one',!ok);
+ if(ok){$('#mOk').textContent=ok;$('#mOk').onclick=()=>{closeM();fn()}}
+ $('#modal').hidden=false;(ok?$('#mOk'):$('#mNo')).focus();
 }
 function closeM(){$('#modal').hidden=true}
 $('#mNo').onclick=closeM;
@@ -528,6 +579,8 @@ document.addEventListener('click',e=>{
  if(d.ci) return checkin(d.ci);
  if(d.delspot) return delSpot(d.delspot);
  if(d.report) return report(d.report);
+ if(d.act==='install') return install();
+ if(d.act==='share') return share();
  if(d.act==='signup') return openAuth('up');
  if(d.act==='signin') return openAuth('in');
  if(d.act==='logout') return logout();
@@ -550,7 +603,6 @@ $('#resetBtn').onclick=()=>ask('Ștergi tot progresul?','Nivelurile, punctele ș
  S=null;OPEN=null;store.del(LS);
  go('home');
 });
-$('#instBtn').onclick=async()=>{if(!deferredPrompt)return;deferredPrompt.prompt();try{await deferredPrompt.userChoice}catch(e){}deferredPrompt=null;renderInstall()};
 $('#instX').onclick=()=>{store.set(LINST,'1');renderInstall()};
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;renderInstall()});
 window.addEventListener('appinstalled',()=>{deferredPrompt=null;renderInstall()});
@@ -666,7 +718,9 @@ async function report(id){
   sb.auth.onAuthStateChange((ev,s)=>setTimeout(()=>{if(ev==='PASSWORD_RECOVERY')return openAuth('reset');onSession(s)},0));
   loadBoard(); loadSpots();
  }else setSync('local');
- render();
+ const start=new URLSearchParams(location.search).get('v');
+ if(['log','board','spots','me'].includes(start)&&S&&!AUTH){history.replaceState(null,'',location.pathname);go(start)}
+ else render();
  if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')) navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
 })();

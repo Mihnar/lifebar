@@ -176,6 +176,11 @@ legend svg{width:22px;height:22px;fill:var(--c)}
 .sheet{width:100%;max-width:520px;background:var(--p);border:1px solid var(--line);border-radius:24px;padding:22px}
 .sheet p{font-size:18px}
 .mrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:18px}
+.mrow.one{grid-template-columns:1fr}
+.steps{margin:8px 0 6px;padding-left:24px;font-size:17px;line-height:1.45}
+.steps li{margin:10px 0;padding-left:4px}
+.steps li::marker{color:var(--f);font-weight:700}
+.oin .inst{margin:14px 0 4px}
 #toast{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--dk);padding:11px 18px;border-radius:14px;font-weight:500;z-index:70;max-width:calc(100% - 32px);box-shadow:0 8px 24px #0009}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
@@ -207,9 +212,9 @@ legend svg{width:22px;height:22px;fill:var(--c)}
 
 <main>
   <section class="view" id="v-home">
-    <div class="card inst" id="install" hidden>
-      <p id="instText"></p>
-      <button class="mini" id="instBtn" style="--c:var(--ink)">Instalează</button>
+    <div class="card inst" id="install" data-inst hidden>
+      <p data-inst-t></p>
+      <button class="mini" data-act="install" data-inst-b style="--c:var(--ink)">Instalează</button>
       <button class="x" id="instX" aria-label="Ascunde"><svg><use href="#i-x"/></svg></button>
     </div>
     <div id="phead"></div>
@@ -286,6 +291,7 @@ legend svg{width:22px;height:22px;fill:var(--c)}
     </div>
     <p class="mut" id="bNote" style="margin-top:14px"></p>
     <ol class="list lb card" id="board"></ol>
+    <button class="btn ghost full" data-act="share">Invită prieteni în clasament</button>
   </section>
 
   <section class="view" id="v-spots" hidden>
@@ -320,10 +326,11 @@ legend svg{width:22px;height:22px;fill:var(--c)}
     </form>
     <div class="card phone">
       <h3>Pune aplicația pe telefon</h3>
-      <ul>
-        <li><b>Android, în Chrome:</b> meniul cu trei puncte, apoi Instalează aplicația.</li>
-        <li><b>iPhone, în Safari:</b> butonul Share, apoi Adaugă pe ecranul principal.</li>
-      </ul>
+      <p id="pInstTxt"></p>
+      <div class="acts">
+        <button class="btn" data-act="install" id="pInstBtn" hidden>Instalează aplicația</button>
+        <button class="btn ghost" data-act="share">Trimite linkul</button>
+      </div>
     </div>
     <div class="card">
       <h3>Conectări</h3>
@@ -355,6 +362,7 @@ legend svg{width:22px;height:22px;fill:var(--c)}
 <div id="onb" hidden>
   <div class="oin">
     <span class="brand"><svg><use href="#i-logo"/></svg>Lifebar</span>
+    <div class="card inst" data-inst hidden><p data-inst-t></p><button class="mini" data-act="install" data-inst-b style="--c:var(--ink)">Instalează</button></div>
     <h1>Fă-ți personajul</h1>
     <p class="mut">Trei inele care cresc odată cu tine. Health din forță și mâncare sănătoasă, Stamina din cardio și rezistență, Focus din meditație și ordine în jurul tău. Pornești de la nivelul tău real, nu de la al unui atlet.</p>
     <div class="pv3" id="preview"></div>
@@ -376,6 +384,7 @@ legend svg{width:22px;height:22px;fill:var(--c)}
 <div id="auth" hidden>
   <div class="oin">
     <span class="brand"><svg><use href="#i-logo"/></svg>Lifebar</span>
+    <div class="card inst" data-inst hidden><p data-inst-t></p><button class="mini" data-act="install" data-inst-b style="--c:var(--ink)">Instalează</button></div>
     <h1 id="aT">Fă-ți cont</h1>
     <p class="mut" id="aSub"></p>
     <div class="pv3" id="aPreview"></div>
@@ -400,6 +409,7 @@ legend svg{width:22px;height:22px;fill:var(--c)}
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="mT">
     <h3 id="mT"></h3>
     <p id="mB"></p>
+    <ol class="steps" id="mL" hidden></ol>
     <small id="mS"></small>
     <div class="mrow"><button class="btn ghost" id="mNo">Încă nu</button><button class="btn" id="mOk">Da</button></div>
   </div>
