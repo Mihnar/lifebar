@@ -464,8 +464,8 @@ function renderConn(){
  let h='<h3>Pași din telefon</h3>';
  if(NATIVE){
   if(HC.avail===false) h+='<p>Pașii vin din Health Connect, aplicația Google care adună datele de sănătate de pe telefon. Pe telefonul ăsta lipsește sau trebuie actualizată.</p><div class="acts"><button class="btn" data-act="hcset">Instalează Health Connect</button></div>';
-  else if(HC.on) h+=`<p>Conectat la Health Connect. Pașii se iau singuri când deschizi aplicația, inclusiv cei de ieri.</p><p class="mut">Health Connect adună pașii din Samsung Health, Google Fit, Fitbit și din ceas. La Samsung Health, pornește sincronizarea cu Health Connect din setările lui.</p><div class="acts"><button class="btn ghost" data-act="hcsync">Citește acum</button><button class="btn ghost" data-act="hcset">Setări Health Connect</button></div>`;
-  else h+='<p>Lasă Lifebar să citească pașii din Health Connect, ca să nu-i mai scrii de mână.</p><p class="mut">Lifebar citește doar numărul de pași. Nu citește și nu scrie nimic altceva.</p><div class="acts"><button class="btn" data-act="hc">Conectează Health Connect</button></div>';
+  else if(HC.on) h+=`<p>Conectat la Health Connect. Pașii se iau singuri când deschizi aplicația, inclusiv cei de ieri.</p><p class="mut">Health Connect adună pașii din Samsung Health, Google Fit, Fitbit și din ceas. La Samsung Health, pornește sincronizarea cu Health Connect din setările lui.</p>${HC.err?'<p class="err">Ultima citire nu a mers: '+esc(HC.err)+'</p>':''}<div class="acts"><button class="btn ghost" data-act="hcsync">Citește acum</button><button class="btn ghost" data-act="hcdiag">Verifică pașii</button><button class="btn ghost" data-act="hcset">Setări Health Connect</button></div>`;
+  else h+='<p>Lasă Lifebar să citească pașii din Health Connect, ca să nu-i mai scrii de mână.</p><p class="mut">Lifebar citește doar numărul de pași. Nu citește și nu scrie nimic altceva.</p><div class="acts"><button class="btn" data-act="hc">Conectează Health Connect</button><button class="btn ghost" data-act="hcdiag">Verifică pașii</button></div>';
  }else if(isAndroid){
   h+=`<p>Pașii vin singuri din telefon doar în aplicația Lifebar pentru Android. Un site nu are voie să-i citească.</p><div class="acts"><a class="btn" href="${esc(APK)}">Descarcă aplicația</a><button class="btn ghost" data-act="apkhelp">Cum o instalez</button></div>`;
  }else{
@@ -485,7 +485,7 @@ function apkHelp(){
 
 /* ---------- steps from Health Connect (Android app) ---------- */
 const LHC='lifebar.hc';
-const HC={avail:null,on:false,at:0,busy:false};
+const HC={avail:null,on:false,at:0,busy:false,err:''};
 async function hcInit(){
  if(!Health) return;
  try{HC.avail=!!(await Health.isAvailable()).available}catch(e){HC.avail=false}
@@ -507,9 +507,28 @@ async function hcConnect(){
  const n=await hcSync(true);
  toast(n?'Gata! Azi ai '+fmt(n)+' pași, luați din telefon.':'Gata! De acum pașii vin singuri din telefon.');
 }
-async function hcSteps(start,end){
- const r=await Health.queryAggregated({dataType:'steps',startDate:start.toISOString(),endDate:end.toISOString(),bucket:'day',aggregation:'sum'});
- return Math.round((r.samples||[]).reduce((a,x)=>a+num(x.value),0));
+const errMsg=e=>String(e&&e.message||e||'eroare necunoscută').slice(0,200);
+// Pașii dintr-un interval, pe două căi:
+// 1) totalul calculat de Health Connect (fără dubluri între telefon și ceas);
+// 2) înregistrările una câte una, adunate pe fiecare aplicație-sursă; se ia sursa cu cei mai mulți pași.
+// Folosim valoarea mai mare, ca să nu rămână 0 dacă una dintre căi nu merge.
+async function hcSteps(start,end,full){
+ const range={dataType:'steps',startDate:start.toISOString(),endDate:end.toISOString()};
+ const out={n:0,agg:null,raw:null,src:{},count:0,err:''};
+ try{
+  const r=await Health.queryAggregated({...range,bucket:'day',aggregation:'sum'});
+  out.agg=Math.round((r.samples||[]).reduce((a,x)=>a+num(x.value),0));
+ }catch(e){out.err='Total: '+errMsg(e)}
+ if(full||!out.agg){
+  try{
+   const r=await Health.readSamples({...range,limit:5000});
+   for(const s of r.samples||[]){const k=s.sourceName||s.sourceId||'necunoscut';out.src[k]=(out.src[k]||0)+num(s.value);out.count++}
+   const v=Object.values(out.src);
+   out.raw=v.length?Math.round(Math.max(...v)):0;
+  }catch(e){out.err+=(out.err?' · ':'')+'Înregistrări: '+errMsg(e)}
+ }
+ out.n=Math.max(out.agg||0,out.raw||0);
+ return out;
 }
 // Citește pașii de azi și de ieri. Pune pașii doar dacă sunt mai mulți decât cei scriși deja.
 async function hcSync(force){
@@ -520,14 +539,45 @@ async function hcSync(force){
  try{
   const now=new Date(), t0=new Date(now.getFullYear(),now.getMonth(),now.getDate()), y0=new Date(t0);
   y0.setDate(y0.getDate()-1);
-  const y=addDays(today(),-1), yn=await hcSteps(y0,t0), yc=S.days[y]?.e.find(e=>e.a==='steps');
-  if(yn>0&&(!yc||yn>num(yc.n))) log('steps',yn,{day:y,src:'hc',quiet:true});
-  n=await hcSteps(t0,now);
+  const y=addDays(today(),-1), yr=await hcSteps(y0,t0), yc=S.days[y]?.e.find(e=>e.a==='steps');
+  if(yr.n>0&&(!yc||yr.n>num(yc.n))) log('steps',yr.n,{day:y,src:'hc',quiet:true});
+  const tr=await hcSteps(t0,now);
+  n=tr.n; HC.err=tr.n?'':tr.err;
   const c=dayR(today()).e.find(e=>e.a==='steps');
   if(n>0&&(!c||n>num(c.n))) log('steps',n,{src:'hc',quiet:true});
- }catch(e){}
+ }catch(e){HC.err=errMsg(e)}
  HC.busy=false;
+ if(VIEW==='me'&&S&&!AUTH) renderConn();
  return n;
+}
+// Ecranul „Verifică pașii”: arată exact ce vede Lifebar în Health Connect.
+async function hcDiag(){
+ if(!Health) return;
+ toast('Verific Health Connect…');
+ const L=[];
+ let avail=null, granted=null;
+ try{const a=await Health.isAvailable();avail=!!a.available;L.push('Health Connect: '+(avail?'găsit pe telefon.':'indisponibil ('+(a.reason||'motiv necunoscut')+').'))}catch(e){L.push('Health Connect: nu răspunde ('+errMsg(e)+').')}
+ if(avail){
+  try{const s=await Health.checkAuthorization({read:['steps']});granted=(s.readAuthorized||[]).includes('steps');L.push('Acces la pași: '+(granted?'da.':'nu. Apasă „Conectează Health Connect” și permite Pași.'))}catch(e){L.push('Acces la pași: nu pot verifica ('+errMsg(e)+').')}
+ }
+ let r=null;
+ if(avail&&granted!==false){
+  const now=new Date(), t0=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+  r=await hcSteps(t0,now,true);
+  L.push('Totalul de azi din Health Connect: '+(r.agg===null?'nu a mers':fmt(r.agg)+' pași')+'.');
+  const src=Object.entries(r.src).sort((a,b)=>b[1]-a[1]);
+  L.push(r.count?'Înregistrări de azi: '+r.count+'. Pe aplicații: '+src.map(([k,v])=>k+' '+fmt(v)).join(', ')+'.':'Înregistrări de azi: niciuna. Nicio aplicație nu a trimis pași în Health Connect azi.');
+  if(r.err) L.push('Eroare: '+r.err);
+ }
+ let tip='';
+ if(avail===false) tip='Instalează sau actualizează Health Connect din Google Play, apoi revino.';
+ else if(granted===false) tip='Lifebar nu are voie să citească pașii. Apasă „Conectează Health Connect” din Profil.';
+ else if(r&&r.err&&!r.count&&!r.agg) tip='Health Connect a refuzat citirea. Deschide Setări Health Connect → Aplicații → Lifebar, verifică dacă Pași e permis, apoi încearcă din nou.';
+ else if(r&&!r.count&&!r.agg) tip='Aplicația în care vezi pașii nu îi trimite în Health Connect. În Samsung Health: Setări → Health Connect, apoi permite-i să scrie Pași. În Google Fit: Profil → Setări → Health Connect. Deschide apoi Samsung Health sau Google Fit o dată, ca să trimită pașii, și revino aici.';
+ else if(r&&r.count&&!r.agg) tip='Health Connect are pașii, dar nu îi pune în total. Lifebar îi ia acum direct din înregistrări. Poți verifica în Health Connect: Date și acces → Pași → Prioritatea aplicațiilor.';
+ else tip='Totul pare în regulă. Dacă cifra diferă de cea din aplicația ta de sănătate, aceea mai are pași netrimiși în Health Connect; se actualizează în câteva minute.';
+ HC.at=0; hcSync(true);
+ sheet('Verificarea pașilor',L,tip,'Setări Health Connect',()=>Health.openHealthConnectSettings().catch(()=>toast('Caută „Health Connect” în Google Play.')));
 }
 
 function renderMe(){
@@ -666,7 +716,8 @@ document.addEventListener('click',e=>{
  if(d.report) return report(d.report);
  if(d.act==='install') return install();
  if(d.act==='hc') return hcConnect();
- if(d.act==='hcsync') return hcSync(true).then(n=>toast(HC.on?'Azi: '+fmt(n)+' pași în Health Connect.':'Health Connect nu e conectat.'));
+ if(d.act==='hcsync') return hcSync(true).then(n=>toast(!HC.on?'Health Connect nu e conectat.':n?'Azi: '+fmt(n)+' pași în Health Connect.':HC.err?'Citirea pașilor nu a mers. Apasă „Verifică pașii”.':'Health Connect nu are pași de azi. Apasă „Verifică pașii”.'));
+ if(d.act==='hcdiag') return hcDiag();
  if(d.act==='hcset') return Health&&Health.openHealthConnectSettings().catch(()=>toast('Caută „Health Connect” în Google Play.'));
  if(d.act==='apkhelp') return apkHelp();
  if(d.act==='share') return share();
