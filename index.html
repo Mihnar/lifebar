@@ -331,10 +331,12 @@ legend svg{width:22px;height:22px;fill:var(--c)}
       <label class="f">Description<textarea id="spDesc" maxlength="280" placeholder="What makes this place good for meditating?"></textarea></label>
       <label class="f">Google Maps link or coordinates<input id="spMap" inputmode="url" placeholder="https://maps.app.goo.gl/… or 44.4268, 26.1025"></label>
       <small style="margin-top:6px">In Google Maps: press and hold the place, then tap Share and Copy link.</small>
+      <small style="margin-top:10px">Spots are public. Follow the <a href="terms.html" target="_blank">community rules</a>: public places only, no recognizable people without their consent, nothing offensive.</small>
       <p class="err" id="spErr" hidden></p>
       <button class="btn full" id="spSave">Publish spot</button>
     </form>
     <div id="spots"></div>
+    <p class="mut" id="spHid" hidden></p>
   </section>
 
   <section class="view" id="v-me" hidden>
@@ -365,7 +367,7 @@ legend svg{width:22px;height:22px;fill:var(--c)}
       <p class="mut" id="pSync"></p>
     </div>
     <button class="btn ghost full" id="resetBtn">Delete progress and start over</button>
-    <p class="foot"><a href="privacy.html">Privacy policy</a><span id="adPriv" hidden> · <button class="linkbtn" data-act="adpriv">Ad privacy choices</button></span></p>
+    <p class="foot"><a href="privacy.html">Privacy policy</a> · <a href="terms.html">Terms</a><span id="adPriv" hidden> · <button class="linkbtn" data-act="adpriv">Ad privacy choices</button></span><span id="ver"></span></p>
   </section>
 </main>
 
@@ -415,7 +417,7 @@ legend svg{width:22px;height:22px;fill:var(--c)}
     <form id="authForm" novalidate>
       <label class="f" id="aEmailL">Email<input id="aEmail" type="email" autocomplete="email" inputmode="email"></label>
       <label class="f" id="aPassL">Password<input id="aPass" type="password" autocomplete="new-password" placeholder="At least 8 characters"></label>
-      <label class="sw" id="aConsentL"><input type="checkbox" id="aConsent"><span>I agree to the <a href="privacy.html" target="_blank">privacy policy</a>, including keeping my activity and weight data in my account.<small>You must be at least 16.</small></span></label>
+      <label class="sw" id="aConsentL"><input type="checkbox" id="aConsent"><span>I agree to the <a href="terms.html" target="_blank">terms and community rules</a> and the <a href="privacy.html" target="_blank">privacy policy</a>, including keeping my activity and weight data in my account.<small>You must be at least 16.</small></span></label>
       <p class="err" id="aErr" hidden></p>
       <p class="msg" id="aMsg" hidden></p>
       <button class="btn full" id="aBtn">Create account</button>

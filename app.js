@@ -22,6 +22,8 @@ const plug=n=>NATIVE&&CAP.registerPlugin?CAP.registerPlugin(n):null;
 const Health=plug('Health'), AppP=plug('App'), Launch=plug('AppLauncher'), Notif=plug('LocalNotifications'), Ads=plug('AdMob');
 const SITE=CFG.siteUrl||location.origin+location.pathname;
 const APK=SITE+'lifebar.apk';
+// Once the app is live in Google Play, config.js gets its link and the website sends people there.
+const STORE=CFG.playUrl||'';
 
 /* ---------- game rules ---------- */
 const K=['h','s','f'];
@@ -134,11 +136,12 @@ function norm(r){
  o.guard=o.guard&&typeof o.guard==='object'?o.guard:{}; o.adAt=o.adAt&&typeof o.adAt==='object'?o.adAt:{};
  K.forEach(k=>{o.miss[k]=Math.max(0,Math.round(num(o.miss[k])));o.risk[k]=Math.max(0,Math.round(num(o.risk[k])));o.guard[k]=kd(o.guard[k]);o.adAt[k]=kd(o.adAt[k])});
  o.dk=kd(o.dk);
+ o.blocked=Array.isArray(o.blocked)?o.blocked.filter(x=>typeof x==='string').slice(-200):[];
  o.kg=num(o.kg); o.cm=num(o.cm); o.low=!!o.low; o.up=num(o.up); o.at=num(o.at);
  o.uid=typeof o.uid==='string'?o.uid:'';
  return o;
 }
-const fresh=(nick,kg,cm,lv)=>({v:1,uid:USER?.id||'',nick,kg,cm,low:bmi(kg,cm)>=30,lvl:lv,xp:{h:0,s:0,f:0},tot:{h:0,s:0,f:0},days:{},ci:{},miss:{h:0,s:0,f:0},risk:{h:0,s:0,f:0},guard:{},adAt:{},dk:addDays(today(),-1),at:Date.now(),up:Date.now()});
+const fresh=(nick,kg,cm,lv)=>({v:1,uid:USER?.id||'',nick,kg,cm,low:bmi(kg,cm)>=30,lvl:lv,xp:{h:0,s:0,f:0},tot:{h:0,s:0,f:0},days:{},ci:{},miss:{h:0,s:0,f:0},risk:{h:0,s:0,f:0},guard:{},adAt:{},blocked:[],dk:addDays(today(),-1),at:Date.now(),up:Date.now()});
 const blank=()=>({h:0,s:0,f:0,e:[],m:{}});
 const dayR=t=>S.days[t]||blank();
 const day=t=>S.days[t]||(S.days[t]=blank());
@@ -622,7 +625,9 @@ function renderBoard(){
 
 const okImg=s=>typeof s==='string'&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s);
 function renderSpots(){
- const list=sb?(SP||[]):LOCALSP;
+ const hid=S?.blocked||[], list=(sb?(SP||[]):LOCALSP).filter(s=>!hid.includes(s.by));
+ $('#spHid').hidden=!hid.length;
+ $('#spHid').innerHTML=hid.length?`You hid spots from ${hid.length===1?'1 person':hid.length+' people'}. <button class="linkbtn" data-act="unhide">Show them again</button>`:'';
  if(sErr){$('#spots').innerHTML=`<p class="mut" style="margin-top:14px">${esc(sErr)}</p>`;return}
  if(sb&&SP===null){$('#spots').innerHTML='<p class="mut" style="margin-top:14px">Loading spots…</p>';return}
  if(!list.length){$('#spots').innerHTML=`<div class="card empty"><svg viewBox="0 0 24 24"><use href="#i-pin"/></svg><h3>No spots yet</h3><p class="mut">Add the first place where you like to meditate: a photo, a few words and the Google Maps link.</p></div>`;return}
@@ -649,13 +654,15 @@ function renderConn(){
   else if(HC.on) h+=`<p>Connected to Health Connect. Steps are read automatically when you open the app, including yesterday’s.</p><p class="mut">Health Connect collects steps from Samsung Health, Google Fit, Fitbit and your watch. In Samsung Health, turn on syncing with Health Connect in its settings.</p>${HC.err?'<p class="err">The last read failed: '+esc(HC.err)+'</p>':''}<div class="acts"><button class="btn ghost" data-act="hcsync">Read now</button><button class="btn ghost" data-act="hcdiag">Check steps</button><button class="btn ghost" data-act="setup">Setup guide</button></div>`;
   else h+='<p>Let Lifebar read your steps from Health Connect, so you don’t have to type them in.</p><p class="mut">Lifebar only reads your step count. It doesn’t read or write anything else.</p><div class="acts"><button class="btn" data-act="hc">Connect Health Connect</button><button class="btn ghost" data-act="hcdiag">Check steps</button></div>';
  }else if(isAndroid){
-  h+=`<p>Steps come straight from your phone only in the Lifebar Android app. A website isn’t allowed to read them.</p><div class="acts"><a class="btn" href="${esc(APK)}">Download the app</a><button class="btn ghost" data-act="apkhelp">How to install it</button></div>`;
+  h+='<p>Steps come straight from your phone only in the Lifebar Android app. A website isn’t allowed to read them.</p>'+(STORE?`<div class="acts"><a class="btn" href="${esc(STORE)}">Get it on Google Play</a></div>`:`<div class="acts"><a class="btn" href="${esc(APK)}">Download the app</a><button class="btn ghost" data-act="apkhelp">How to install it</button></div>`);
  }else{
-  h+=`<p class="mut">On Android, steps come in from Health Connect in the Lifebar Android app. You download it from Profile by opening ${esc(SITE.replace(/^https?:\/\//,''))} on your phone. Apple Health support comes when the app is in the App Store.</p>`;
+  h+=STORE?`<p class="mut">On Android, steps come in from Health Connect in the Lifebar Android app. <a href="${esc(STORE)}" target="_blank" rel="noopener">Get it on Google Play</a>. Apple Health support comes when the app is in the App Store.</p>`
+   :`<p class="mut">On Android, steps come in from Health Connect in the Lifebar Android app. You download it from Profile by opening ${esc(SITE.replace(/^https?:\/\//,''))} on your phone. Apple Health support comes when the app is in the App Store.</p>`;
  }
  $('#conn').innerHTML=h;
 }
 function apkHelp(){
+ if(STORE){location.href=STORE;return}
  sheet('The Lifebar Android app',[
   'Tap “Download”. If Chrome asks, choose “Download anyway”.',
   'Open lifebar.apk from the notification or from Downloads.',
@@ -913,6 +920,7 @@ function renderMe(){
  $('#pBmi').textContent=b?'BMI '+dec(b)+(b>=30?'. The low-impact track is recommended.':'.'):'';
  $('#pSync').textContent=SYNCS[SYNC][2];
  $('#adPriv').hidden=!(NATIVE&&Ads);
+ if(AppP&&!renderMe.ver){renderMe.ver=1;AppP.getInfo().then(i=>{$('#ver').textContent=' · Version '+i.version+' ('+i.build+')'}).catch(()=>{})}
 }
 function fillProf(){$('#pNick').value=S.nick;$('#pKg').value=S.kg||'';$('#pCm').value=S.cm||'';$('#pLow').checked=S.low}
 
@@ -1056,6 +1064,7 @@ document.addEventListener('click',e=>{
  if(d.act==='hcsync') return hcSync(true).then(n=>toast(!HC.on?'Health Connect isn’t connected.':n?'Today: '+fmt(n)+' steps in Health Connect.':HC.err?'Reading your steps failed. Tap “Check steps”.':'Health Connect has no steps for today. Tap “Check steps”.'));
  if(d.act==='hcdiag') return hcDiag();
  if(d.act==='adpriv') return adPrivacy();
+ if(d.act==='unhide'){S.blocked=[];save();renderSpots();return toast('Hidden spots are back.')}
  if(d.act==='hcset') return Health&&Health.openHealthConnectSettings().catch(()=>toast('Search for “Health Connect” in Google Play.'));
  if(d.act==='apkhelp') return apkHelp();
  if(d.act==='share') return share();
@@ -1192,10 +1201,17 @@ function delSpot(id){
   }else{LOCALSP=LOCALSP.filter(x=>x.id!==id);saveLSP();renderSpots()}
  });
 }
+// Reporting sends the spot for review and hides everything from that person for you.
 async function report(id){
  if(!USER) return openAuth('in');
- const {error}=await sb.from('reports').insert({spot_id:id});
- toast(!error||error.code==='23505'?'Thanks, we’ll review this spot.':'Couldn’t send the report.');
+ const s=(SP||[]).find(x=>x.id===id); if(!s) return;
+ const who=String(s.nk||'this person').slice(0,24);
+ ask('Report this spot?','We review reported spots and remove the ones that break the community rules. You also won’t see spots from '+who+' anymore.','','Report','Cancel',async()=>{
+  const {error}=await sb.from('reports').insert({spot_id:id});
+  if(error&&error.code!=='23505') return toast('Couldn’t send the report.');
+  if(s.by&&!S.blocked.includes(s.by)){S.blocked.push(s.by);save()}
+  renderSpots(); toast('Thanks. We’ll review it, and '+who+'’s spots are hidden for you.');
+ });
 }
 
 /* ---------- boot ---------- */

@@ -14,6 +14,8 @@ Aplicație web instalabilă pe telefon (PWA): trei inele, Health, Stamina și Fo
 | `config.js` | adresa și cheia publică Supabase |
 | `sw.js`, `manifest.webmanifest`, `icons/` | instalarea pe telefon și pornirea fără internet |
 | `privacy.html` | politica de confidențialitate (completează câmpurile galbene) |
+| `terms.html`, `delete-account.html` | regulile comunității și pașii de ștergere a contului (cerute de Google Play) |
+| `google-play/` | textele, imaginile și pașii pentru publicarea în Google Play |
 | `supabase/schema.sql` | tabelele și regulile de acces din baza de date |
 
 ## Pasul 1: Supabase (cam 5 minute)
@@ -49,6 +51,8 @@ La fiecare schimbare urcată pe GitHub, site-ul se actualizează singur. Măreș
 ## Moderare
 
 - Locurile raportate apar în Supabase, în **Table Editor → reports**.
+- Cine raportează un loc nu mai vede locurile acelei persoane (le poate reafișa din pagina Spots).
+- Cererile de ștergere primite pe email le rezolvi din **Authentication → Users** (ștergi utilizatorul), apoi pozele lui din **Storage → spots**.
 - Ca să ștergi un loc, deschide **Table Editor → spots**, șterge rândul, apoi șterge poza din **Storage → spots**.
 
 ## Limite cunoscute

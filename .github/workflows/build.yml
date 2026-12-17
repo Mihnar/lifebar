@@ -1,4 +1,4 @@
-# La fiecare urcare pe main: construiește aplicația Android (lifebar.apk),
+# La fiecare urcare pe main: construiește aplicația Android (lifebar.apk și, pentru Google Play, lifebar-<număr>.aab),
 # apoi publică site-ul pe GitHub Pages, cu aplicația lângă el:
 # https://mihnar.github.io/lifebar/lifebar.apk
 name: Site și aplicația Android
@@ -54,14 +54,22 @@ jobs:
           VERSION_CODE: ${{ github.run_number }}
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon assembleRelease
+          ./gradlew --no-daemon assembleRelease bundleRelease
           cp app/build/outputs/apk/release/app-release.apk ../lifebar.apk
+          cp app/build/outputs/bundle/release/app-release.aab ../lifebar-${{ github.run_number }}.aab
 
       - uses: actions/upload-artifact@v7
         with:
           name: lifebar-apk
           path: lifebar.apk
           retention-days: 30
+
+      # Fișierul pentru Google Play: îl descarci din pagina rulării, la „Artifacts”, și îl urci în Play Console.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: lifebar-google-play-${{ github.run_number }}
+          path: lifebar-${{ github.run_number }}.aab
+          retention-days: 90
 
   site:
     name: Site

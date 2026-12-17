@@ -9,5 +9,8 @@ window.LIFEBAR_CONFIG = {
   // Reclamele din aplicația Android (Google AdMob): ID-urile unităților de reclamă din contul tău AdMob (Apps → Ad units).
   // Cât timp sunt goale, „keep it 3 days” folosește reclamele de test ale Google și nu apar reclame pe tot ecranul.
   // ID-ul aplicației AdMob (ca-app-pub-…~…) se pune în android/app/src/main/res/values/strings.xml, la admob_app_id.
-  admob: { rewarded: '', interstitial: '' }
+  admob: { rewarded: '', interstitial: '' },
+  // După ce aplicația e publică în Google Play, pune aici linkul ei; site-ul trimite atunci oamenii în magazin, nu la lifebar.apk:
+  // https://play.google.com/store/apps/details?id=io.github.mihnar.lifebar
+  playUrl: ''
 };

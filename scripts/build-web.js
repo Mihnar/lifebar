@@ -2,7 +2,7 @@
 const fs = require('fs'), path = require('path');
 const root = path.join(__dirname, '..');
 const out = path.join(root, process.argv[2] || 'www');
-const FILES = ['index.html', 'app.js', 'config.js', 'sw.js', 'manifest.webmanifest', 'privacy.html', 'icons', 'vendor'];
+const FILES = ['index.html', 'app.js', 'config.js', 'sw.js', 'manifest.webmanifest', 'privacy.html', 'terms.html', 'delete-account.html', 'icons', 'vendor'];
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
 for (const f of FILES) fs.cpSync(path.join(root, f), path.join(out, f), { recursive: true });
