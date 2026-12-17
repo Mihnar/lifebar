@@ -1,6 +1,6 @@
 // Service worker: face aplicația instalabilă și o deschide și fără internet.
 // Când schimbi fișierele site-ului, mărește numărul versiunii ca telefoanele să ia varianta nouă.
-const CACHE = 'lifebar-v8';
+const CACHE = 'lifebar-v9';
 const SHELL = ['./', './index.html', './app.js', './config.js', './manifest.webmanifest', './privacy.html',
   './vendor/supabase.js', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 const CDN = ['fonts.googleapis.com', 'fonts.gstatic.com'];

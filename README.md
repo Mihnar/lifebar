@@ -50,8 +50,29 @@ La fiecare schimbare urcată pe GitHub, site-ul se actualizează singur. Măreș
 
 ## Moderare
 
-- Locurile raportate apar în Supabase, în **Table Editor → reports**.
-- Cine raportează un loc nu mai vede locurile acelei persoane (le poate reafișa din pagina Spots).
+Rapoartele apar în Supabase, în **Table Editor**:
+
+- **reports**: locuri raportate, cu motivul (`photo` = poză nepotrivită, `text` = titlu sau descriere jignitoare, `place` = loc privat sau periculos, `spam`).
+- **name_reports**: nume de jucători raportate (`player` = ID-ul jucătorului, `nk` = numele raportat).
+- **hidden_names**: numele ascunse pentru toți.
+
+Ce se întâmplă automat:
+
+- Cine raportează nu mai vede persoana respectivă (nici locurile, nici numele). O poate reafișa oricând.
+- Un loc raportat de **3 persoane diferite** se ascunde pentru toți (coloana `hidden` din **spots** devine `true`). Autorul îl vede marcat ca ascuns.
+- Un nume raportat de **3 persoane diferite** apare ca „Hidden name”, iar jucătorul vede un mesaj să-și aleagă alt nume. Când își schimbă numele, cel nou apare normal.
+
+Ce poți face tu, din **SQL Editor**:
+
+```sql
+-- ascunzi imediat un nume
+insert into hidden_names (player, nk) select id, nk from profiles where nk = 'NumeRău';
+-- reafișezi un nume ascuns pe nedrept
+delete from hidden_names where nk = 'NumeBun';
+-- reafișezi un loc ascuns pe nedrept
+update spots set hidden = false where id = 'ID-UL-LOCULUI'; delete from reports where spot_id = 'ID-UL-LOCULUI';
+```
+
 - Cererile de ștergere primite pe email le rezolvi din **Authentication → Users** (ștergi utilizatorul), apoi pozele lui din **Storage → spots**.
 - Ca să ștergi un loc, deschide **Table Editor → spots**, șterge rândul, apoi șterge poza din **Storage → spots**.
 

@@ -121,6 +121,7 @@ const dec=n=>n.toLocaleString('en-GB',{maximumFractionDigits:1});
 /* ---------- state ---------- */
 let S=null, VIEW='home', LK='h', LA=null, BP='w', BS='all', OPEN=null;
 let USER=null, PL=null, SP=null, LOCALSP=[], SYNC='local', bErr='', sErr='', AUTH=false, AMODE='up', deferredPrompt=null;
+let HN=[]; // names hidden for everyone after several reports: [{player,nk}]
 
 function norm(r){
  if(!r||typeof r!=='object') return null;
@@ -498,10 +499,22 @@ async function deleteAccount(){
 }
 
 /* ---------- shared data ---------- */
+async function loadHidden(){
+ try{const {data,error}=await sb.from('hidden_names').select('player,nk').limit(1000);if(!error&&Array.isArray(data))HN=data}catch(e){}
+}
+// What to show instead of a player's name: hidden by you, hidden for everyone, or the name itself.
+const hiddenName=(id,nk)=>HN.some(h=>h.player===id&&h.nk===nk);
+function nameOf(id,nk){
+ if(S?.blocked?.includes(id)) return 'Hidden player';
+ if(hiddenName(id,nk)) return 'Hidden name';
+ return String(nk||'Player').slice(0,24);
+}
+const whoOf=(id,nk)=>/^Hidden /.test(nameOf(id,nk))?'this person':nameOf(id,nk);
+const myNameHidden=()=>!!(USER&&S&&hiddenName(USER.id,S.nick));
 async function loadBoard(){
  if(!sb) return;
  try{
-  const {data,error}=await sb.from('profiles').select('id,nk,lv,tot,tk,wk,wp,st').order('tot',{ascending:false}).limit(200);
+  const [{data,error}]=await Promise.all([sb.from('profiles').select('id,nk,lv,tot,tk,wk,wp,st').order('tot',{ascending:false}).limit(200),loadHidden()]);
   if(error) throw error;
   PL=data; bErr='';
  }catch(e){bErr='The leaderboard isn’t available right now.'}
@@ -510,9 +523,9 @@ async function loadBoard(){
 async function loadSpots(){
  if(!sb) return;
  try{
-  const {data,error}=await sb.from('spots').select('id,author,nk,title,descr,url,photo,created_at').order('created_at',{ascending:false}).limit(100);
+  const [{data,error}]=await Promise.all([sb.from('spots').select('*').order('created_at',{ascending:false}).limit(100),loadHidden()]);
   if(error) throw error;
-  SP=data.map(r=>({id:r.id,by:r.author,nk:r.nk,t:r.title,d:r.descr,u:r.url,photo:r.photo,at:Date.parse(r.created_at)}));
+  SP=data.map(r=>({id:r.id,by:r.author,nk:r.nk,t:r.title,d:r.descr,u:r.url,photo:r.photo,at:Date.parse(r.created_at),hid:r.hidden===true}));
   sErr='';
  }catch(e){sErr='Spots aren’t available right now.'}
  if(VIEW==='spots'&&S&&!AUTH) renderSpots();
@@ -616,10 +629,10 @@ function renderBoard(){
  rows.push(me);
  const sc=r=>BP==='t'?(BS==='all'?num(r.tot):num(r.tk?.[BS])):(r.wk===mk?(BS==='all'?sum(r.wp):num(r.wp?.[BS])):0);
  rows.sort((a,b)=>sc(b)-sc(a));
- $('#board').innerHTML=rows.slice(0,100).map((r,i)=>`<li class="${r.id===me.id?'me':''}"><span class="rk">${i+1}</span><span><b>${esc(String(r.nk||'Player').slice(0,24))}${r.id===me.id?(USER||!sb?' (you)':' (you, no account)'):''}</b><span class="lvs">${K.map(k=>`<span style="color:var(--${k})">${NAME[k]} ${num(r.lv?.[k])||1}</span>`).join('')}</span></span><span class="pts">${fmt(sc(r))}</span></li>`).join('');
+ $('#board').innerHTML=rows.slice(0,100).map((r,i)=>`<li class="${r.id===me.id?'me':'other'}"><span class="rk">${i+1}</span><span><b>${esc(r.id===me.id?String(r.nk||'Player').slice(0,24):nameOf(r.id,r.nk))}${r.id===me.id?(USER||!sb?(myNameHidden()?' (you · name hidden)':' (you)'):' (you, no account)'):''}</b><span class="lvs">${K.map(k=>`<span style="color:var(--${k})">${NAME[k]} ${num(r.lv?.[k])||1}</span>`).join('')}</span></span><span class="pts">${fmt(sc(r))}</span>${r.id===me.id?'':`<button class="more" data-pl="${esc(r.id)}" aria-label="Options for ${esc(nameOf(r.id,r.nk))}">⋯</button>`}</li>`).join('');
  const a=parseK(mk),b=parseK(addDays(mk,6)),f=x=>x.toLocaleDateString('en-GB',{day:'numeric',month:'short'});
  let note=BP==='w'?f(a)+' – '+f(b):'All time';
- const extra=!sb?'The server isn’t set up yet, so you only see your own profile.':bErr?bErr:PL===null?'Loading the leaderboard…':!USER?'Create an account in Profile so others can see you.':rows.length<2?'It’s just you for now. Send the link to your friends.':'';
+ const extra=!sb?'The server isn’t set up yet, so you only see your own profile.':bErr?bErr:myNameHidden()?'Several players reported your name, so others see “Hidden name”. Pick a new one in Profile.':PL===null?'Loading the leaderboard…':!USER?'Create an account in Profile so others can see you.':rows.length<2?'It’s just you for now. Send the link to your friends.':'';
  $('#bNote').textContent=extra?note+' · '+extra:note;
 }
 
@@ -627,7 +640,7 @@ const okImg=s=>typeof s==='string'&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z
 function renderSpots(){
  const hid=S?.blocked||[], list=(sb?(SP||[]):LOCALSP).filter(s=>!hid.includes(s.by));
  $('#spHid').hidden=!hid.length;
- $('#spHid').innerHTML=hid.length?`You hid spots from ${hid.length===1?'1 person':hid.length+' people'}. <button class="linkbtn" data-act="unhide">Show them again</button>`:'';
+ $('#spHid').innerHTML=hid.length?`You hid ${hid.length===1?'1 person':hid.length+' people'}. <button class="linkbtn" data-act="unhide">Show them again</button>`:'';
  if(sErr){$('#spots').innerHTML=`<p class="mut" style="margin-top:14px">${esc(sErr)}</p>`;return}
  if(sb&&SP===null){$('#spots').innerHTML='<p class="mut" style="margin-top:14px">Loading spots…</p>';return}
  if(!list.length){$('#spots').innerHTML=`<div class="card empty"><svg viewBox="0 0 24 24"><use href="#i-pin"/></svg><h3>No spots yet</h3><p class="mut">Add the first place where you like to meditate: a photo, a few words and the Google Maps link.</p></div>`;return}
@@ -636,7 +649,7 @@ function renderSpots(){
   const img=typeof s.photo==='string'&&PHOTO_RE.test(s.photo)?PHOTO_BASE+s.photo:okImg(s.pd)?s.pd:'';
   const url=typeof s.u==='string'&&s.u.startsWith('https://')?s.u:'';
   const done=S?.ci?.[s.id]===t, mine=(USER&&s.by===USER.id)||(!sb&&s.by==='local');
-  return `<article class="spot">${img?`<img src="${esc(img)}" alt="${esc(s.t)}" loading="lazy">`:`<div class="noimg"><svg viewBox="0 0 24 24"><use href="#i-pin"/></svg></div>`}<div class="b"><h3>${esc(s.t)}</h3>${s.d?`<p>${esc(s.d)}</p>`:''}<small>Added by ${esc(String(s.nk||'someone').slice(0,24))} · ${ago(s.at)}</small><div class="acts">${url?`<a class="btn ghost" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open in Google Maps</a>`:''}<button class="btn" data-ci="${esc(s.id)}" ${done?'disabled':''}>${done?'You meditated here today':'I meditated here · +20 Focus'}</button>${mine?`<button class="btn ghost" data-delspot="${esc(s.id)}">Delete</button>`:sb?`<button class="btn ghost" data-report="${esc(s.id)}">Report</button>`:''}</div></div></article>`;
+  return `<article class="spot">${img?`<img src="${esc(img)}" alt="${esc(s.t)}" loading="lazy">`:`<div class="noimg"><svg viewBox="0 0 24 24"><use href="#i-pin"/></svg></div>`}<div class="b">${s.hid&&mine?'<p class="warn">Hidden after several reports. Only you can see it. Delete it, or write to us if you think it follows the rules.</p>':''}<h3>${esc(s.t)}</h3>${s.d?`<p>${esc(s.d)}</p>`:''}<small>Added by ${esc(mine?String(s.nk||'you').slice(0,24):nameOf(s.by,s.nk))} · ${ago(s.at)}</small><div class="acts">${url?`<a class="btn ghost" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open in Google Maps</a>`:''}<button class="btn" data-ci="${esc(s.id)}" ${done?'disabled':''}>${done?'You meditated here today':'I meditated here · +20 Focus'}</button>${mine?`<button class="btn ghost" data-delspot="${esc(s.id)}">Delete</button>`:sb?`<button class="btn ghost" data-report="${esc(s.id)}">Report</button>`:''}</div></div></article>`;
  }).join('');
 }
 
@@ -920,6 +933,7 @@ function renderMe(){
  $('#pBmi').textContent=b?'BMI '+dec(b)+(b>=30?'. The low-impact track is recommended.':'.'):'';
  $('#pSync').textContent=SYNCS[SYNC][2];
  $('#adPriv').hidden=!(NATIVE&&Ads);
+ $('#pNickWarn').hidden=!myNameHidden();
  if(AppP&&!renderMe.ver){renderMe.ver=1;AppP.getInfo().then(i=>{$('#ver').textContent=' · Version '+i.version+' ('+i.build+')'}).catch(()=>{})}
 }
 function fillProf(){$('#pNick').value=S.nick;$('#pKg').value=S.kg||'';$('#pCm').value=S.cm||'';$('#pLow').checked=S.low}
@@ -999,13 +1013,21 @@ function go(v){
 /* ---------- ui helpers ---------- */
 function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(toast.tm);toast.tm=setTimeout(()=>t.hidden=true,2800)}
 function ask(title,body,sm,ok,no,fn){
- $('#mT').textContent=title;$('#mB').textContent=body;$('#mB').hidden=false;$('#mL').hidden=true;$('#mS').textContent=sm;
+ $('#mT').textContent=title;$('#mB').textContent=body;$('#mB').hidden=false;$('#mL').hidden=true;$('#mC').hidden=true;$('#mS').textContent=sm;
  $('#mOk').hidden=false;$('#mOk').textContent=ok;$('#mNo').textContent=no;$('.mrow').classList.remove('one');
  $('#modal').hidden=false;$('#mOk').focus();
  $('#mOk').onclick=()=>{closeM();fn()};
 }
+// A list of choices; fn gets the index of the one picked.
+function choose(title,body,opts,fn){
+ $('#mT').textContent=title;$('#mB').textContent=body;$('#mB').hidden=!body;$('#mL').hidden=true;$('#mS').textContent='';
+ $('#mC').innerHTML=opts.map((o,i)=>`<button class="btn ghost" data-choice="${i}">${esc(o)}</button>`).join('');$('#mC').hidden=false;
+ $('#mC').onclick=e=>{const b=e.target.closest('[data-choice]');if(!b)return;closeM();fn(+b.dataset.choice)};
+ $('#mOk').hidden=true;$('#mNo').textContent='Cancel';$('.mrow').classList.add('one');
+ $('#modal').hidden=false;$('#mC button').focus();
+}
 function sheet(title,steps,sm,ok,fn){
- $('#mT').textContent=title;$('#mB').hidden=true;$('#mS').textContent=sm||'';
+ $('#mT').textContent=title;$('#mB').hidden=true;$('#mC').hidden=true;$('#mS').textContent=sm||'';
  $('#mL').innerHTML=steps.map(s=>`<li>${esc(s)}</li>`).join('');$('#mL').hidden=false;
  $('#mOk').hidden=!ok;$('#mNo').textContent=ok?'Close':'Got it';$('.mrow').classList.toggle('one',!ok);
  if(ok){$('#mOk').textContent=ok;$('#mOk').onclick=()=>{closeM();fn()}}
@@ -1052,6 +1074,7 @@ document.addEventListener('click',e=>{
  if(d.ci) return checkin(d.ci);
  if(d.delspot) return delSpot(d.delspot);
  if(d.report) return report(d.report);
+ if(d.pl) return playerMenu(d.pl);
  if(d.gapp){G.app=d.gapp;return renderSetup()}
  if(d.act==='install') return install();
  if(d.act==='hc'||d.act==='setup') return openSetup();
@@ -1064,7 +1087,7 @@ document.addEventListener('click',e=>{
  if(d.act==='hcsync') return hcSync(true).then(n=>toast(!HC.on?'Health Connect isn’t connected.':n?'Today: '+fmt(n)+' steps in Health Connect.':HC.err?'Reading your steps failed. Tap “Check steps”.':'Health Connect has no steps for today. Tap “Check steps”.'));
  if(d.act==='hcdiag') return hcDiag();
  if(d.act==='adpriv') return adPrivacy();
- if(d.act==='unhide'){S.blocked=[];save();renderSpots();return toast('Hidden spots are back.')}
+ if(d.act==='unhide'){S.blocked=[];save();renderSpots();return toast('Everyone you hid is back.')}
  if(d.act==='hcset') return Health&&Health.openHealthConnectSettings().catch(()=>toast('Search for “Health Connect” in Google Play.'));
  if(d.act==='apkhelp') return apkHelp();
  if(d.act==='share') return share();
@@ -1202,15 +1225,45 @@ function delSpot(id){
  });
 }
 // Reporting sends the spot for review and hides everything from that person for you.
-async function report(id){
+/* ---------- reports and hiding ---------- */
+const SPOT_WHY=[['photo','Inappropriate photo'],['text','Offensive title or description'],['place','Private or unsafe place'],['spam','Spam or fake'],['name','Offensive player name']];
+async function sendSpotReport(id,why){
+ let r=await sb.from('reports').insert({spot_id:id,reason:why});
+ if(r.error&&r.error.code==='PGRST204') r=await sb.from('reports').insert({spot_id:id}); // server not updated yet
+ return !r.error||r.error.code==='23505';
+}
+async function sendNameReport(player,nk){
+ const r=await sb.from('name_reports').insert({player,nk:String(nk||'').slice(0,24)});
+ return !r.error||r.error.code==='23505';
+}
+function hidePlayer(id){
+ if(id&&!S.blocked.includes(id)){S.blocked.push(id);save()}
+ renderSpots();renderBoard();
+}
+function report(id){
  if(!USER) return openAuth('in');
  const s=(SP||[]).find(x=>x.id===id); if(!s) return;
- const who=String(s.nk||'this person').slice(0,24);
- ask('Report this spot?','We review reported spots and remove the ones that break the community rules. You also won’t see spots from '+who+' anymore.','','Report','Cancel',async()=>{
-  const {error}=await sb.from('reports').insert({spot_id:id});
-  if(error&&error.code!=='23505') return toast('Couldn’t send the report.');
-  if(s.by&&!S.blocked.includes(s.by)){S.blocked.push(s.by);save()}
-  renderSpots(); toast('Thanks. We’ll review it, and '+who+'’s spots are hidden for you.');
+ const who=whoOf(s.by,s.nk);
+ choose('Report this spot','What’s wrong? We review every report and remove what breaks the community rules. You also won’t see '+who+' anymore.',SPOT_WHY.map(x=>x[1]),async i=>{
+  const why=SPOT_WHY[i][0];
+  const ok=why==='name'?await sendNameReport(s.by,s.nk):await sendSpotReport(id,why);
+  if(!ok) return toast('Couldn’t send the report. Try again later.');
+  hidePlayer(s.by); toast('Thanks. We’ll review it, and '+who+' is hidden for you.');
+ });
+}
+function playerMenu(id){
+ const r=(PL||[]).find(x=>x.id===id); if(!r||!S) return;
+ if(S.blocked.includes(id)) return choose('Hidden player','You hid this player. Their name and spots are hidden for you.',['Show this player again'],()=>{
+  S.blocked=S.blocked.filter(x=>x!==id);save();renderBoard();renderSpots();toast('Shown again.');
+ });
+ const name=nameOf(id,r.nk), hn=hiddenName(id,r.nk);
+ choose(name,hn?'Several players reported this name, so it’s hidden until they pick a new one.':'Is this name offensive or inappropriate? Reporting it also hides this player for you. If several people report the same name, it’s hidden for everyone.',hn?['Hide this player']:['Report name','Hide this player'],async i=>{
+  if(!hn&&i===0){
+   if(!USER) return openAuth('in');
+   if(!await sendNameReport(id,r.nk)) return toast('Couldn’t send the report. Try again later.');
+   hidePlayer(id); return toast('Thanks. We’ll review it, and this player is hidden for you.');
+  }
+  hidePlayer(id); toast('Hidden. Tap ⋯ again to show them.');
  });
 }
 
