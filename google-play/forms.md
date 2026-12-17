@@ -51,7 +51,7 @@ Steps come from Health Connect on Android; you can also type steps by hand on Ho
 https://mihnar.github.io/lifebar/delete-account.html
 ```
 
-**Do you provide a way for users to request that some or all of their data is deleted, without requiring them to delete their account?** No
+**Do you provide a way for users to request that some or all of their data is deleted, without requiring them to delete their account?** Yes (în Profile, „Delete all progress” șterge nivelurile, punctele și jurnalul, iar fiecare loc publicat se poate șterge separat; linkul e opțional, îl poți lăsa gol)
 
 ### Date colectate de Lifebar (serverul Supabase)
 
