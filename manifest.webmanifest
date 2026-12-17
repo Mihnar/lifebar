@@ -2,8 +2,8 @@
   "name": "Lifebar",
   "short_name": "Lifebar",
   "id": "./",
-  "description": "Health, Stamina și Focus: puncte din sport, mâncat sănătos, meditație și ordine.",
-  "lang": "ro",
+  "description": "Health, Stamina and Focus: points from workouts, healthy eating, meditation and tidying.",
+  "lang": "en",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -37,8 +37,8 @@
   ],
   "shortcuts": [
     {
-      "name": "Adaugă activitate",
-      "short_name": "Adaugă",
+      "name": "Add activity",
+      "short_name": "Add",
       "url": "./?v=log",
       "icons": [
         {
@@ -49,8 +49,8 @@
       ]
     },
     {
-      "name": "Locuri de meditație",
-      "short_name": "Locuri",
+      "name": "Meditation spots",
+      "short_name": "Spots",
       "url": "./?v=spots",
       "icons": [
         {
@@ -61,8 +61,8 @@
       ]
     },
     {
-      "name": "Clasament",
-      "short_name": "Clasament",
+      "name": "Leaderboard",
+      "short_name": "Leaderboard",
       "url": "./?v=board",
       "icons": [
         {

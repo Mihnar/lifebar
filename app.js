@@ -3,7 +3,7 @@
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=v=>{const n=Number(v);return Number.isFinite(n)?n:0};
-const fmt=n=>Math.round(num(n)).toLocaleString('ro-RO');
+const fmt=n=>Math.round(num(n)).toLocaleString('en-GB');
 const rid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36);
 const uuid=()=>{if(crypto.randomUUID)return crypto.randomUUID();const b=crypto.getRandomValues(new Uint8Array(16));b[6]=b[6]&15|64;b[8]=b[8]&63|128;const h=[...b].map(x=>x.toString(16).padStart(2,'0')).join('');return h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20)};
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v);return true}catch(e){return false}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
@@ -27,57 +27,83 @@ const APK=SITE+'lifebar.apk';
 const K=['h','s','f'];
 const NAME={h:'Health',s:'Stamina',f:'Focus'};
 const ICON={h:'i-heart',s:'i-bolt',f:'i-eye'};
-const TIER=['Început','Început','Pe drum','Pe drum','Constant','Constant','Solid','Solid','Atlet','Atlet','Elită','Elită','Legendă'];
+const TIER=['Beginner','Beginner','Rising','Rising','Steady','Steady','Solid','Solid','Athlete','Athlete','Elite','Elite','Legend'];
 const MAXL=13;
 const goal=L=>40+10*(L-1);
 const need=L=>Math.round(150*L**1.4/10)*10;
 const sum=o=>K.reduce((a,k)=>a+num(o?.[k]),0);
 
+// id stays the same forever: it is what is saved in everyone's log.
 const ACT=[
- {id:'pushups',k:'h',g:'Putere',n:'Flotări',u:'repetări',r:.5,d:10,st:5},
- {id:'squats',k:'h',g:'Putere',n:'Genuflexiuni',u:'repetări',r:.4,d:15,st:5},
- {id:'lunges',k:'h',g:'Putere',n:'Fandări',u:'repetări',r:.4,d:12,st:2},
- {id:'plank',k:'h',g:'Putere',n:'Plank',u:'secunde',r:.2,d:30,st:10},
- {id:'pullups',k:'h',g:'Putere',n:'Tracțiuni',u:'repetări',r:2,d:3,st:1},
- {id:'gym',k:'h',g:'Putere',n:'Antrenament de forță',u:'minute',r:1,d:30,st:5},
- {id:'meal',k:'h',g:'Mâncat sănătos',n:'Masă sănătoasă',u:'mese',r:10,d:1,st:1},
- {id:'veg',k:'h',g:'Mâncat sănătos',n:'Fructe și legume',u:'porții',r:4,d:3,st:1},
- {id:'water',k:'h',g:'Mâncat sănătos',n:'2 litri de apă',u:'',r:10,d:1,b:1},
- {id:'nosugar',k:'h',g:'Mâncat sănătos',n:'Zi fără dulciuri',u:'',r:15,d:1,b:1},
- {id:'steps',k:'s',g:'Cardio',n:'Pași',u:'pași',r:.005,d:5000,st:500},
- {id:'walk',k:'s',g:'Cardio',n:'Mers alert',u:'minute',r:1,d:20,st:5},
- {id:'run',k:'s',g:'Cardio',n:'Alergare',u:'minute',r:1.6,d:20,st:5},
- {id:'bike',k:'s',g:'Cardio',n:'Bicicletă',u:'minute',r:1.2,d:30,st:5},
- {id:'swim',k:'s',g:'Cardio',n:'Înot',u:'minute',r:1.8,d:20,st:5},
- {id:'stairs',k:'s',g:'Rezistență',n:'Urcat scări',u:'etaje',r:2,d:5,st:1},
- {id:'hiit',k:'s',g:'Rezistență',n:'HIIT',u:'minute',r:2,d:15,st:5},
- {id:'rope',k:'s',g:'Rezistență',n:'Sărituri cu coarda',u:'minute',r:2,d:10,st:1},
- {id:'med',k:'f',g:'Minte',n:'Meditație',u:'minute',r:2,d:10,st:1},
- {id:'breath',k:'f',g:'Minte',n:'Exerciții de respirație',u:'minute',r:1.5,d:5,st:1},
- {id:'journal',k:'f',g:'Minte',n:'Jurnal',u:'',r:10,d:1,b:1},
- {id:'read',k:'f',g:'Minte',n:'Citit',u:'minute',r:.6,d:20,st:5},
- {id:'nophone',k:'f',g:'Minte',n:'Timp fără telefon',u:'minute',r:.3,d:60,st:15},
- {id:'bed',k:'f',g:'Ordine',n:'Patul făcut',u:'',r:5,d:1,b:1},
- {id:'desk',k:'f',g:'Ordine',n:'Birou curat',u:'',r:10,d:1,b:1},
- {id:'dishes',k:'f',g:'Ordine',n:'Vase spălate',u:'',r:6,d:1,b:1},
- {id:'clean',k:'f',g:'Ordine',n:'Curățenie în casă',u:'minute',r:.6,d:20,st:5},
- {id:'spot',k:'f',g:'Minte',n:'Meditat într-un loc din comunitate',u:'',r:20,d:1,b:1,hid:1}
+ {id:'pushups',k:'h',g:'Strength',n:'Push-ups',u:'reps',r:.5,d:10,st:5},
+ {id:'squats',k:'h',g:'Strength',n:'Squats',u:'reps',r:.4,d:15,st:5},
+ {id:'lunges',k:'h',g:'Strength',n:'Lunges',u:'reps',r:.4,d:12,st:2},
+ {id:'plank',k:'h',g:'Strength',n:'Plank',u:'seconds',r:.2,d:30,st:10},
+ {id:'pullups',k:'h',g:'Strength',n:'Pull-ups',u:'reps',r:2,d:3,st:1},
+ {id:'dips',k:'h',g:'Strength',n:'Dips',u:'reps',r:.8,d:8,st:2},
+ {id:'situps',k:'h',g:'Strength',n:'Sit-ups',u:'reps',r:.3,d:20,st:5},
+ {id:'bridges',k:'h',g:'Strength',n:'Glute bridges',u:'reps',r:.3,d:15,st:5},
+ {id:'gym',k:'h',g:'Strength',n:'Strength workout',u:'minutes',r:1,d:30,st:5},
+ {id:'meal',k:'h',g:'Healthy eating',n:'Healthy meal',u:'meals',r:10,d:1,st:1},
+ {id:'veg',k:'h',g:'Healthy eating',n:'Fruit and vegetables',u:'servings',r:4,d:3,st:1},
+ {id:'cook',k:'h',g:'Healthy eating',n:'Home-cooked meal',u:'meals',r:6,d:1,st:1},
+ {id:'water',k:'h',g:'Healthy eating',n:'2 liters of water',u:'',r:10,d:1,b:1},
+ {id:'nosugar',k:'h',g:'Healthy eating',n:'No-sweets day',u:'',r:15,d:1,b:1},
+ {id:'nojunk',k:'h',g:'Healthy eating',n:'No fast food today',u:'',r:10,d:1,b:1},
+ {id:'noalcohol',k:'h',g:'Healthy eating',n:'Alcohol-free day',u:'',r:10,d:1,b:1},
+ {id:'stretch',k:'h',g:'Recovery',n:'Stretching',u:'minutes',r:.8,d:10,st:5},
+ {id:'yoga',k:'h',g:'Recovery',n:'Yoga',u:'minutes',r:1,d:20,st:5},
+ {id:'sleep',k:'h',g:'Recovery',n:'7+ hours of sleep',u:'',r:15,d:1,b:1},
+ {id:'coldshower',k:'h',g:'Recovery',n:'Cold shower',u:'',r:5,d:1,b:1},
+ {id:'steps',k:'s',g:'Cardio',n:'Steps',u:'steps',r:.005,d:5000,st:500},
+ {id:'walk',k:'s',g:'Cardio',n:'Brisk walk',u:'minutes',r:1,d:20,st:5},
+ {id:'run',k:'s',g:'Cardio',n:'Running',u:'minutes',r:1.6,d:20,st:5},
+ {id:'bike',k:'s',g:'Cardio',n:'Cycling',u:'minutes',r:1.2,d:30,st:5},
+ {id:'swim',k:'s',g:'Cardio',n:'Swimming',u:'minutes',r:1.8,d:20,st:5},
+ {id:'hike',k:'s',g:'Cardio',n:'Hiking',u:'minutes',r:1.2,d:60,st:10},
+ {id:'row',k:'s',g:'Cardio',n:'Rowing',u:'minutes',r:1.6,d:15,st:5},
+ {id:'dance',k:'s',g:'Cardio',n:'Dancing',u:'minutes',r:1,d:20,st:5},
+ {id:'sport',k:'s',g:'Cardio',n:'Team sport',u:'minutes',r:1.4,d:45,st:5},
+ {id:'stairs',k:'s',g:'Endurance',n:'Stair climbing',u:'floors',r:2,d:5,st:1},
+ {id:'hiit',k:'s',g:'Endurance',n:'HIIT',u:'minutes',r:2,d:15,st:5},
+ {id:'rope',k:'s',g:'Endurance',n:'Jump rope',u:'minutes',r:2,d:10,st:1},
+ {id:'burpees',k:'s',g:'Endurance',n:'Burpees',u:'reps',r:.8,d:10,st:5},
+ {id:'jacks',k:'s',g:'Endurance',n:'Jumping jacks',u:'reps',r:.1,d:50,st:10},
+ {id:'med',k:'f',g:'Mind',n:'Meditation',u:'minutes',r:2,d:10,st:1},
+ {id:'breath',k:'f',g:'Mind',n:'Breathing exercises',u:'minutes',r:1.5,d:5,st:1},
+ {id:'journal',k:'f',g:'Mind',n:'Journaling',u:'',r:10,d:1,b:1},
+ {id:'gratitude',k:'f',g:'Mind',n:'3 things I’m grateful for',u:'',r:8,d:1,b:1},
+ {id:'read',k:'f',g:'Mind',n:'Reading',u:'minutes',r:.6,d:20,st:5},
+ {id:'learn',k:'f',g:'Mind',n:'Learning something new',u:'minutes',r:.6,d:20,st:5},
+ {id:'nature',k:'f',g:'Mind',n:'Time in nature',u:'minutes',r:.5,d:30,st:10},
+ {id:'nophone',k:'f',g:'Digital balance',n:'Phone-free time',u:'minutes',r:.3,d:60,st:15},
+ {id:'nosocial',k:'f',g:'Digital balance',n:'No social media today',u:'',r:15,d:1,b:1},
+ {id:'screensoff',k:'f',g:'Digital balance',n:'Screens off 1 hour before bed',u:'',r:10,d:1,b:1},
+ {id:'bed',k:'f',g:'Order',n:'Made the bed',u:'',r:5,d:1,b:1},
+ {id:'desk',k:'f',g:'Order',n:'Clean desk',u:'',r:10,d:1,b:1},
+ {id:'dishes',k:'f',g:'Order',n:'Dishes done',u:'',r:6,d:1,b:1},
+ {id:'laundry',k:'f',g:'Order',n:'Laundry done',u:'',r:6,d:1,b:1},
+ {id:'declutter',k:'f',g:'Order',n:'Decluttered one spot',u:'',r:10,d:1,b:1},
+ {id:'plan',k:'f',g:'Order',n:'Planned tomorrow',u:'',r:6,d:1,b:1},
+ {id:'clean',k:'f',g:'Order',n:'House cleaning',u:'minutes',r:.6,d:20,st:5},
+ {id:'spot',k:'f',g:'Mind',n:'Meditated at a community spot',u:'',r:20,d:1,b:1,hid:1}
 ];
 const AC=Object.fromEntries(ACT.map(a=>[a.id,a]));
-const HELP={h:'Putere și mâncat sănătos.',s:'Cardio și rezistență.',f:'Meditație, minte limpede și ordine în jurul tău.'};
+const HELP={h:'Strength, healthy eating and recovery.',s:'Cardio and endurance.',f:'Meditation, a clear mind and tidy surroundings.'};
+const unitOf=(A,n)=>num(n)===1?A.u.replace(/s$/,''):A.u;
 
 const TESTS={
- h:['10 genuflexiuni pe scaun și 5 flotări la perete','3 serii × 10 genuflexiuni și 3 × 8 flotări la perete','10 flotări pe genunchi și plank 20 de secunde','3 × 10 flotări pe genunchi și 25 de genuflexiuni','5 flotări clasice, plank 40 de secunde și 5 zile la rând cu mese sănătoase','10 flotări clasice, 30 de genuflexiuni și plank 60 de secunde','3 × 12 flotări și 3 × 15 fandări','25 de flotări și o tracțiune completă','35 de flotări, 5 tracțiuni și plank 2 minute','45 de flotări, 8 tracțiuni și 50 de genuflexiuni','55 de flotări și 12 tracțiuni','60 de flotări, 15 tracțiuni și plank 3 minute'],
- s:['15 minute de mers fără pauză','30 de minute de mers alert','45 de minute de mers alert','1 km de alergare ușoară, cu pauze','2 km de alergare fără pauză','3 km de alergare fără pauză','5 km în mai puțin de 40 de minute','5 km în mai puțin de 32 de minute','8 km fără pauză','10 km în mai puțin de 65 de minute','10 km în mai puțin de 55 de minute','Un semimaraton, 21 km'],
- sl:['15 minute de mers fără pauză','30 de minute de mers alert','45 de minute de mers alert sau 20 de minute pe bicicletă','30 de minute pe bicicletă sau 20 de minute de înot fără pauză','60 de minute de mers alert și 10.000 de pași într-o zi','45 de minute pe bicicletă sau 30 de minute de înot continuu'],
- f:['3 minute de meditație și patul făcut 3 zile la rând','5 minute de meditație și biroul curat 5 zile la rând','10 minute de meditație și 30 de minute fără telefon','Rutina de dimineață 7 zile: pat, apă, 5 minute de respirație','15 minute de meditație și casa în ordine o săptămână','Jurnal 10 zile la rând','20 de minute de meditație și 2 ore fără telefon','O meditație într-un loc nou din comunitate','30 de minute de meditație','O zi liberă fără ecrane, în afară de muncă','45 de minute de meditație','Rutina completă 30 de zile la rând']
+ h:['10 chair squats and 5 wall push-ups','3 sets × 10 squats and 3 × 8 wall push-ups','10 knee push-ups and a 20-second plank','3 × 10 knee push-ups and 25 squats','5 full push-ups, a 40-second plank and 5 days in a row of healthy meals','10 full push-ups, 30 squats and a 60-second plank','3 × 12 push-ups and 3 × 15 lunges','25 push-ups and one full pull-up','35 push-ups, 5 pull-ups and a 2-minute plank','45 push-ups, 8 pull-ups and 50 squats','55 push-ups and 12 pull-ups','60 push-ups, 15 pull-ups and a 3-minute plank'],
+ s:['15 minutes of walking without a break','30 minutes of brisk walking','45 minutes of brisk walking','1 km of easy running, with breaks','2 km of running without a break','3 km of running without a break','5 km in under 40 minutes','5 km in under 32 minutes','8 km without a break','10 km in under 65 minutes','10 km in under 55 minutes','A half marathon, 21 km'],
+ sl:['15 minutes of walking without a break','30 minutes of brisk walking','45 minutes of brisk walking or 20 minutes of cycling','30 minutes of cycling or 20 minutes of non-stop swimming','60 minutes of brisk walking and 10,000 steps in one day','45 minutes of cycling or 30 minutes of continuous swimming'],
+ f:['3 minutes of meditation and making your bed 3 days in a row','5 minutes of meditation and a clean desk 5 days in a row','10 minutes of meditation and 30 minutes without your phone','A 7-day morning routine: bed, water, 5 minutes of breathing','15 minutes of meditation and a tidy home for a week','Journaling 10 days in a row','20 minutes of meditation and 2 hours without your phone','A meditation at a new community spot','30 minutes of meditation','A day off screens, except for work','45 minutes of meditation','The full routine 30 days in a row']
 };
 const test=(k,L)=>k==='s'&&S.low&&L<=6?TESTS.sl[L-1]:TESTS[k][L-1];
 
 const ASSESS={
- h:{q:'Câte flotări poți face acum, fără pauză?',o:[['0 deocamdată',1],['1–5',2],['6–15',3],['16–30',5],['Peste 30',7]]},
- s:{q:'Cât poți merge sau alerga fără pauză?',o:[['Sub 10 minute de mers',1],['30 de minute de mers',2],['2–3 km alergare ușoară',4],['5 km alergare',6],['10 km alergare',8]]},
- f:{q:'Cât poți sta liniștit, fără telefon?',o:[['Sub 2 minute',1],['5 minute',2],['10 minute',3],['20 de minute sau mai mult',5]]}
+ h:{q:'How many push-ups can you do right now, without stopping?',o:[['None yet',1],['1–5',2],['6–15',3],['16–30',5],['More than 30',7]]},
+ s:{q:'How long can you walk or run without stopping?',o:[['Under 10 minutes of walking',1],['30 minutes of walking',2],['2–3 km of easy running',4],['5 km of running',6],['10 km of running',8]]},
+ f:{q:'How long can you sit still, without your phone?',o:[['Under 2 minutes',1],['5 minutes',2],['10 minutes',3],['20 minutes or more',5]]}
 };
 
 /* ---------- dates ---------- */
@@ -86,9 +112,9 @@ const today=()=>dkey(new Date());
 const parseK=k=>{const [y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
 const addDays=(k,n)=>{const d=parseK(k);d.setDate(d.getDate()+n);return dkey(d)};
 const monday=k=>{const d=parseK(k);d.setDate(d.getDate()-(d.getDay()+6)%7);return dkey(d)};
-const ago=ts=>{const s=(Date.now()-num(ts))/1000;if(s<3600)return 'acum '+Math.max(1,Math.round(s/60))+' min';if(s<86400)return 'acum '+Math.round(s/3600)+' h';const d=Math.round(s/86400);return d===1?'ieri':'acum '+d+' zile'};
+const ago=ts=>{const s=(Date.now()-num(ts))/1000;if(s<3600)return Math.max(1,Math.round(s/60))+' min ago';if(s<86400)return Math.round(s/3600)+' h ago';const d=Math.round(s/86400);return d===1?'yesterday':d+' days ago'};
 const bmi=(kg,cm)=>kg>0&&cm>0?kg/((cm/100)**2):0;
-const dec=n=>n.toLocaleString('ro-RO',{maximumFractionDigits:1});
+const dec=n=>n.toLocaleString('en-GB',{maximumFractionDigits:1});
 
 /* ---------- state ---------- */
 let S=null, VIEW='home', LK='h', LA=null, BP='w', BS='all', OPEN=null;
@@ -97,7 +123,7 @@ let USER=null, PL=null, SP=null, LOCALSP=[], SYNC='local', bErr='', sErr='', AUT
 function norm(r){
  if(!r||typeof r!=='object') return null;
  const o=JSON.parse(JSON.stringify(r)), z=()=>({h:0,s:0,f:0});
- o.nick=String(o.nick||'Jucător').slice(0,24);
+ o.nick=String(o.nick||'Player').slice(0,24);
  o.lvl={h:1,s:1,f:1,...o.lvl}; o.xp={...z(),...o.xp}; o.tot={...z(),...o.tot};
  K.forEach(k=>{o.lvl[k]=Math.min(MAXL,Math.max(1,Math.round(num(o.lvl[k]))||1));o.xp[k]=num(o.xp[k]);o.tot[k]=num(o.tot[k])});
  o.days=o.days&&typeof o.days==='object'?o.days:{};
@@ -119,7 +145,7 @@ const mult=(k,t)=>1+Math.min(streakB(k,t),10)*.05;
 function comp(d){const D=S.days[d];if(!D)return 0;return K.reduce((a,k)=>a+Math.min(num(D[k])/goal(S.lvl[k]),1),0)/3}
 function status(){
  const t=today(),sc=Math.max(comp(t),(comp(addDays(t,-1))+comp(addDays(t,-2)))/2);
- return sc>=.9?['În formă','var(--ok)']:sc>=.5?['Activ','var(--s)']:sc>.1?['Pe drum','var(--f)']:['Odihnă','var(--mut)'];
+ return sc>=.9?['In shape','var(--ok)']:sc>=.5?['Active','var(--s)']:sc>.1?['Warming up','var(--f)']:['Resting','var(--mut)'];
 }
 
 function calcPts(a,n,t=today()){
@@ -135,8 +161,8 @@ function log(a,n,o={}){
  if(!S) return;
  const A=AC[a],k=A.k,t=o.day||today(),D=day(t);
  n=A.b?1:Math.max(0,Math.round(num(n)));
- if(!n) return o.quiet?0:toast('Scrie o valoare mai mare ca zero');
- if(A.b&&D.e.some(e=>e.a===a)) return o.quiet?0:toast('Ai bifat deja azi');
+ if(!n) return o.quiet?0:toast('Enter a value greater than zero');
+ if(A.b&&D.e.some(e=>e.a===a)) return o.quiet?0:toast('Already checked off today');
  if(a==='steps'){const old=D.e.find(e=>e.a==='steps');if(old)rm(old.id,true,t)}
  const {p}=calcPts(a,n,t), L=S.lvl[k], before=S.xp[k];
  D.e.push(o.src?{id:rid(),a,n,p,t:Date.now(),src:o.src}:{id:rid(),a,n,p,t:Date.now()});
@@ -144,9 +170,9 @@ function log(a,n,o={}){
  if(D[k]>=goal(L)) D.m[k]=1;
  save(); render();
  const unlocked=L<MAXL&&before<need(L)&&S.xp[k]>=need(L);
- if(o.quiet){if(unlocked)toast('Proba de nivel pentru '+NAME[k]+' e deblocată!');return p}
- let msg=p?'+'+p+' '+NAME[k]:'Ai atins limita de azi pentru '+NAME[k];
- if(unlocked) msg+='. Proba de nivel e deblocată!';
+ if(o.quiet){if(unlocked)toast('Level test for '+NAME[k]+' unlocked!');return p}
+ let msg=p?'+'+p+' '+NAME[k]:'You hit today’s limit for '+NAME[k];
+ if(unlocked) msg+='. Level test unlocked!';
  toast(msg);
 }
 function rm(id,silent,t=today()){
@@ -155,28 +181,30 @@ function rm(id,silent,t=today()){
  const e=D.e[i], k=AC[e.a]?.k||'h', p=num(e.p);
  D[k]=Math.max(0,D[k]-p); S.xp[k]=Math.max(0,S.xp[k]-p); S.tot[k]=Math.max(0,S.tot[k]-p);
  D.e.splice(i,1); D.m[k]=D[k]>=goal(S.lvl[k])?1:0;
- if(!silent){save();render();toast('Șters')}
+ if(!silent){save();render();toast('Deleted')}
 }
 function passTest(k){
  const L=S.lvl[k];
  if(L>=MAXL||S.xp[k]<need(L)) return;
  S.xp[k]-=need(L); S.lvl[k]=L+1;
- save(); render(); toast('Nivel nou: '+NAME[k]+' '+S.lvl[k]);
+ save(); render(); toast('New level: '+NAME[k]+' '+S.lvl[k]);
 }
 
 function quests(){
  const L=S.lvl, t=today(), di=Math.floor(parseK(t)/864e5);
  const i=x=>Math.min(x,12)-1, q=[];
- if(di%2){const n=[5,8,10,12,15,20,25,30,40,50,60,70][i(L.h)];q.push({a:'pushups',n,t:n+' flotări'+(L.h<=2?' la perete':L.h<=4?' pe genunchi':'')})}
- else{const n=10+5*L.h;q.push({a:'squats',n,t:n+' genuflexiuni'})}
- q.push({a:'meal',n:2,t:'2 mese sănătoase'});
+ if(di%2){const n=[5,8,10,12,15,20,25,30,40,50,60,70][i(L.h)];q.push({a:'pushups',n,t:n+(L.h<=2?' wall push-ups':L.h<=4?' knee push-ups':' push-ups')})}
+ else{const n=10+5*L.h;q.push({a:'squats',n,t:n+' squats'})}
+ q.push({a:'meal',n:2,t:'2 healthy meals'});
  const st=Math.min(4000+1000*(L.s-1),12000);
- q.push({a:'steps',n:st,t:fmt(st)+' pași'});
- if(L.s<=3||(S.low&&L.s<=6)) q.push({a:L.s>=4&&di%2?'bike':'walk',n:15+5*L.s,t:(15+5*L.s)+' min '+(L.s>=4&&di%2?'pe bicicletă':'de mers alert')});
- else q.push({a:'run',n:10+3*L.s,t:(10+3*L.s)+' min de alergare'});
+ q.push({a:'steps',n:st,t:fmt(st)+' steps'});
+ if(L.s<=3||(S.low&&L.s<=6)) q.push({a:L.s>=4&&di%2?'bike':'walk',n:15+5*L.s,t:(15+5*L.s)+' min '+(L.s>=4&&di%2?'of cycling':'of brisk walking')});
+ else q.push({a:'run',n:10+3*L.s,t:(10+3*L.s)+' min of running'});
  const m=[3,5,8,10,12,15,18,20,25,30,35,45][i(L.f)];
- q.push({a:'med',n:m,t:m+' min de meditație'});
- q.push([{a:'bed',n:1,t:'Fă-ți patul'},{a:'desk',n:1,t:'Fă ordine pe birou'},{a:'dishes',n:1,t:'Spală vasele'},{a:'clean',n:15,t:'15 minute de curățenie'}][di%4]);
+ q.push({a:'med',n:m,t:m+' min of meditation'});
+ q.push([{a:'bed',n:1,t:'Make your bed'},{a:'desk',n:1,t:'Tidy your desk'},{a:'dishes',n:1,t:'Do the dishes'},{a:'clean',n:15,t:'15 minutes of cleaning'},{a:'laundry',n:1,t:'Do the laundry'},{a:'declutter',n:1,t:'Declutter one spot'}][di%6]);
+ // A bonus mission that changes every day, so the other activities show up too.
+ q.push([{a:'water',n:1,t:'Drink 2 liters of water'},{a:'stretch',n:10,t:'10 minutes of stretching'},{a:'read',n:15,t:'15 minutes of reading'},{a:'gratitude',n:1,t:'Write down 3 things you’re grateful for'},{a:'veg',n:3,t:'3 servings of fruit and vegetables'},{a:'plan',n:1,t:'Plan tomorrow'},{a:'nature',n:20,t:'20 minutes in nature'}][di%7]);
  return q;
 }
 const doneAmt=a=>dayR(today()).e.filter(e=>e.a===a).reduce((s,e)=>s+num(e.n),0);
@@ -207,15 +235,15 @@ async function flush(){
  setSync('on');
  if(dirty) flush();
 }
-function saveLSP(){if(!store.set(LSP,JSON.stringify(LOCALSP)))toast('Memoria browserului e plină')}
+function saveLSP(){if(!store.set(LSP,JSON.stringify(LOCALSP)))toast('Browser storage is full')}
 
 const SYNCS={
- local:['Local','','Serverul nu e configurat încă: progresul stă doar în acest browser.'],
- guest:['Fără cont','','Fără cont, progresul stă doar pe acest dispozitiv și nu apari în clasament.'],
- sync:['Se conectează','','Mă conectez la server.'],
- on:['Online','on','Progresul se salvează în contul tău și îl vezi pe orice dispozitiv.'],
- offline:['Offline','err','Nu ai internet. Ce faci acum se trimite când revine conexiunea.'],
- err:['Eroare','err','Ultima salvare online nu a mers. Încerc din nou în curând.']
+ local:['Local','','The server isn’t set up yet: progress stays in this browser only.'],
+ guest:['No account','','Without an account, progress stays on this device only and you don’t appear on the leaderboard.'],
+ sync:['Connecting','','Connecting to the server.'],
+ on:['Online','on','Progress is saved to your account, so you see it on any device.'],
+ offline:['Offline','err','You’re offline. What you do now is sent when the connection is back.'],
+ err:['Error','err','The last online save didn’t work. Trying again soon.']
 };
 function setSync(s){SYNC=s;const [t,c]=SYNCS[s];const el=$('#sync');el.textContent=t;el.className='pill '+c;if(VIEW==='me'&&S&&!AUTH)renderMe()}
 
@@ -242,27 +270,27 @@ async function onSession(session){
 function setAuthMode(m){
  AMODE=m;
  $$('[data-am]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.am===m));
- const T={up:['Fă-ți cont','Contul îți păstrează progresul pe orice telefon, te pune în clasament și îți permite să publici locuri.','Creează cont'],
-  in:['Intră în cont','Bine ai revenit.','Intră'],
-  forgot:['Resetează parola','Îți trimitem un link pe email.','Trimite linkul'],
-  reset:['Parolă nouă','Alege o parolă nouă pentru cont.','Salvează parola']}[m];
+ const T={up:['Create an account','Your account keeps your progress on any phone, puts you on the leaderboard and lets you share spots.','Create account'],
+  in:['Sign in','Welcome back.','Sign in'],
+  forgot:['Reset password','We’ll email you a link.','Send link'],
+  reset:['New password','Choose a new password for your account.','Save password']}[m];
  $('#aT').textContent=T[0]; $('#aSub').textContent=T[1]; $('#aBtn').textContent=T[2];
  $('#aTabs').hidden=m==='forgot'||m==='reset';
  $('#aEmailL').hidden=m==='reset'; $('#aPassL').hidden=m==='forgot'; $('#aConsentL').hidden=m!=='up';
  $('#aPass').setAttribute('autocomplete',m==='in'?'current-password':'new-password');
  $('#aForgot').hidden=m!=='in';
  $('#aErr').hidden=true; $('#aMsg').hidden=true;
- $('#aSkip').textContent=S||m==='forgot'||m==='reset'?'Înapoi':'Continuă fără cont';
+ $('#aSkip').textContent=S||m==='forgot'||m==='reset'?'Back':'Continue without an account';
 }
 function openAuth(m){AUTH=true;setAuthMode(m);render();window.scrollTo(0,0)}
 function authErr(e){
  const m=String(e?.message||e);
- if(/already registered|already been registered/i.test(m)) return 'Există deja un cont cu emailul ăsta. Intră în cont.';
- if(/invalid login/i.test(m)) return 'Email sau parolă greșită.';
- if(/not confirmed/i.test(m)) return 'Confirmă întâi emailul, din linkul primit.';
- if(/rate limit|too many/i.test(m)) return 'Prea multe încercări. Mai încearcă peste câteva minute.';
- if(/fetch|network/i.test(m)) return 'Nu ai internet.';
- return 'Nu a mers: '+m;
+ if(/already registered|already been registered/i.test(m)) return 'There’s already an account with this email. Sign in instead.';
+ if(/invalid login/i.test(m)) return 'Wrong email or password.';
+ if(/not confirmed/i.test(m)) return 'Confirm your email first, using the link we sent you.';
+ if(/rate limit|too many/i.test(m)) return 'Too many attempts. Try again in a few minutes.';
+ if(/fetch|network/i.test(m)) return 'You’re offline.';
+ return 'That didn’t work: '+m;
 }
 $('#authForm').onsubmit=async e=>{
  e.preventDefault();
@@ -270,9 +298,9 @@ $('#authForm').onsubmit=async e=>{
  const email=$('#aEmail').value.trim(), pass=$('#aPass').value, btn=$('#aBtn');
  const fail=m=>{const x=$('#aErr');x.textContent=m;x.hidden=false}, info=m=>{const x=$('#aMsg');x.textContent=m;x.hidden=false};
  $('#aErr').hidden=true; $('#aMsg').hidden=true;
- if(AMODE!=='reset'&&!/^\S+@\S+\.\S+$/.test(email)) return fail('Scrie o adresă de email validă.');
- if(AMODE!=='forgot'&&pass.length<8) return fail('Parola trebuie să aibă cel puțin 8 caractere.');
- if(AMODE==='up'&&!$('#aConsent').checked) return fail('Ca să-ți facem cont, avem nevoie de acordul tău.');
+ if(AMODE!=='reset'&&!/^\S+@\S+\.\S+$/.test(email)) return fail('Enter a valid email address.');
+ if(AMODE!=='forgot'&&pass.length<8) return fail('Your password needs at least 8 characters.');
+ if(AMODE==='up'&&!$('#aConsent').checked) return fail('We need your consent to create your account.');
  btn.disabled=true;
  const redirect=siteUrl();
  let res;
@@ -284,11 +312,11 @@ $('#authForm').onsubmit=async e=>{
  }catch(x){res={error:x}}
  btn.disabled=false;
  if(res.error) return fail(authErr(res.error));
- if(AMODE==='up'&&!res.data?.session) return info('Ți-am trimis un email de confirmare. Deschide linkul din el, apoi intră în cont.');
- if(AMODE==='forgot') return info('Dacă există un cont cu emailul ăsta, ți-am trimis un link de resetare.');
+ if(AMODE==='up'&&!res.data?.session) return info('We sent you a confirmation email. Open the link in it, then sign in.');
+ if(AMODE==='forgot') return info('If there’s an account with this email, we sent you a reset link.');
  $('#aPass').value='';
  AUTH=false; render();
- if(AMODE==='reset') return toast('Parola e schimbată.');
+ if(AMODE==='reset') return toast('Your password has been changed.');
  if(res.data?.session) onSession(res.data.session);
 };
 $('#aSkip').onclick=()=>{if(AMODE==='forgot')return setAuthMode('in');if(!S)store.set(LSKIP,'1');AUTH=false;render()};
@@ -298,7 +326,7 @@ async function logout(){
  if(dirty){clearTimeout(qt);await flush()}
  await sb.auth.signOut();
  onSession(null);
- toast('Ai ieșit din cont');
+ toast('You’re signed out');
 }
 async function deleteAccount(){
  const id=USER.id;
@@ -307,10 +335,10 @@ async function deleteAccount(){
   if(data&&data.length) await sb.storage.from('spots').remove(data.map(f=>id+'/'+f.name));
   const {error}=await sb.rpc('delete_me');
   if(error) throw error;
- }catch(e){return toast('Nu am putut șterge contul. Încearcă din nou.')}
+ }catch(e){return toast('Couldn’t delete the account. Try again.')}
  await sb.auth.signOut({scope:'local'});
  store.del(LS); store.del(LSKIP);
- onSession(null); toast('Contul a fost șters.');
+ onSession(null); toast('Your account has been deleted.');
 }
 
 /* ---------- shared data ---------- */
@@ -320,7 +348,7 @@ async function loadBoard(){
   const {data,error}=await sb.from('profiles').select('id,nk,lv,tot,tk,wk,wp,st').order('tot',{ascending:false}).limit(200);
   if(error) throw error;
   PL=data; bErr='';
- }catch(e){bErr='Clasamentul nu e disponibil acum.'}
+ }catch(e){bErr='The leaderboard isn’t available right now.'}
  if(VIEW==='board'&&S&&!AUTH) renderBoard();
 }
 async function loadSpots(){
@@ -330,7 +358,7 @@ async function loadSpots(){
   if(error) throw error;
   SP=data.map(r=>({id:r.id,by:r.author,nk:r.nk,t:r.title,d:r.descr,u:r.url,photo:r.photo,at:Date.parse(r.created_at)}));
   sErr='';
- }catch(e){sErr='Locurile nu sunt disponibile acum.'}
+ }catch(e){sErr='Spots aren’t available right now.'}
  if(VIEW==='spots'&&S&&!AUTH) renderSpots();
 }
 
@@ -345,15 +373,15 @@ function dayWindow(){
 }
 function card(k,D,W){
  const L=S.lvl[k],g=goal(L),p=num(D[k]),st=streak(k),nd=need(L),xp=S.xp[k],ready=L<MAXL&&xp>=nd,open=OPEN===k,full=p>=g;
- let h=`<div class="sc${open?' open':''}" style="--c:var(--${k})"><button class="sch" data-open="${k}" aria-expanded="${open}"><span class="sct"><span class="scn">${NAME[k]}</span><span class="scl">Nivel ${L}/${MAXL}</span><span class="scs">${TIER[L-1]} · <svg><use href="#i-flame"/></svg>${st} ${st===1?'zi':'zile'}</span><span class="sr">${p} din ${g} puncte azi</span></span>${ring(k,p/g)}</button>`;
+ let h=`<div class="sc${open?' open':''}" style="--c:var(--${k})"><button class="sch" data-open="${k}" aria-expanded="${open}"><span class="sct"><span class="scn">${NAME[k]}</span><span class="scl">Level ${L}/${MAXL}</span><span class="scs">${TIER[L-1]} · <svg><use href="#i-flame"/></svg>${st} ${st===1?'day':'days'}</span><span class="sr">${p} of ${g} points today</span></span>${ring(k,p/g)}</button>`;
  if(open){
-  const xr=L>=MAXL?'Nivel maxim':ready?'Proba de nivel e deblocată':'XP '+fmt(xp)+' / '+fmt(nd)+' până la nivelul '+(L+1);
-  h+=`<div class="win"><div class="wt"><span>${full?'Inelul de azi e plin':'Fereastra de azi'}</span><svg><use href="#i-glass"/></svg></div>
+  const xr=L>=MAXL?'Max level':ready?'Level test unlocked':'XP '+fmt(xp)+' / '+fmt(nd)+' to level '+(L+1);
+  h+=`<div class="win"><div class="wt"><span>${full?'Today’s ring is full':'Today’s window'}</span><svg><use href="#i-glass"/></svg></div>
   <div class="bar"><i style="width:${Math.round((full?1:W.frac)*100)}%"></i></div>
-  <div class="wrow"><span>${full?'Mai poți strânge XP până la '+2*g+' puncte':'Mai ai '+W.txt+' ca să umpli inelul'}</span><span><b>${p}</b> / ${g} puncte</span></div>
+  <div class="wrow"><span>${full?'You can keep earning XP up to '+2*g+' points':W.txt+' left to fill the ring'}</span><span><b>${p}</b> / ${g} points</span></div>
   <div class="bar xp"><i style="width:${L>=MAXL?100:Math.round(Math.min(xp/nd,1)*100)}%"></i></div>
   <div class="wrow"><span>${xr}</span></div>
-  <div class="wacts"><button class="mini" data-addk="${k}">Adaugă activitate</button>${ready?`<button class="mini ghost" data-test="${k}">Treci proba</button>`:''}</div></div>`;
+  <div class="wacts"><button class="mini" data-addk="${k}">Add activity</button>${ready?`<button class="mini ghost" data-test="${k}">Take the test</button>`:''}</div></div>`;
  }
  return h+'</div>';
 }
@@ -362,35 +390,35 @@ function renderHome(){
  const t=today(),D=dayR(t),[stTxt,stCol]=status();
  if(OPEN===null) OPEN=K.find(k=>num(D[k])<goal(S.lvl[k]))||'h';
  $('#phead').innerHTML=`<div class="phead"><div><div class="nk">${esc(S.nick)}</div><div class="status" style="color:${stCol}">${stTxt}</div></div><div class="ava" aria-hidden="true">${esc(S.nick.slice(0,1).toUpperCase())}</div></div>
-  <div class="meta"><span>Nivel total <b>${sum(S.lvl)}</b></span><span><b>${fmt(sum(S.tot))}</b> puncte</span><span title="Zile la rând cu toate inelele pline"><svg><use href="#i-flame"/></svg><b>${fullStreak()}</b> zile complete</span></div>`;
+  <div class="meta"><span>Total level <b>${sum(S.lvl)}</b></span><span><b>${fmt(sum(S.tot))}</b> points</span><span title="Days in a row with all rings full"><svg><use href="#i-flame"/></svg><b>${fullStreak()}</b> full days</span></div>`;
  const W=dayWindow();
  $('#cards').innerHTML=K.map(k=>card(k,D,W)).join('');
  const steps=D.e.find(e=>e.a==='steps'),sg=Math.min(4000+1000*(S.lvl.s-1),12000),water=D.e.some(e=>e.a==='water'),b=bmi(S.kg,S.cm);
- $('#stepsNote').innerHTML=NATIVE?(HC.on?'Pașii vin singuri din Health Connect, de fiecare dată când deschizi aplicația.':HC.avail===null?'':'Pașii pot veni singuri din telefon. <button class="linkbtn" data-act="setup">Pornește-i într-un minut</button>')
-  :isAndroid?'Aici scrii pașii de mână. În aplicația Lifebar pentru Android vin singuri din telefon. <button class="linkbtn" data-act="apkhelp">Ia aplicația</button>'
-  :'Aici scrii pașii de mână. Citirea automată din telefon e în aplicația Lifebar pentru Android.';
- $('#bgrid').innerHTML=`<div class="tile" style="--c:var(--s)"><small>Pași azi</small><span class="v">${fmt(steps?steps.n:0)}</span><small>din ${fmt(sg)}</small></div>
-  <div class="tile" style="--c:var(--h)"><small>Mese sănătoase</small><span class="v">${fmt(doneAmt('meal'))}</span><button class="mini" data-q="meal" data-n="1">+1 masă</button></div>
-  <div class="tile" style="--c:var(--h)"><small>2 litri de apă</small><span class="v">${water?'Bifat':'Încă nu'}</span>${water?'':'<button class="mini" data-q="water" data-n="1">Bifează</button>'}</div>
-  <div class="tile"><small>IMC</small><span class="v">${b?dec(b):'–'}</span><small>${S.kg?dec(S.kg)+' kg':'Adaugă greutatea în Profil'}</small></div>`;
+ $('#stepsNote').innerHTML=NATIVE?(HC.on?'Steps come in from Health Connect every time you open the app.':HC.avail===null?'':'Steps can come straight from your phone. <button class="linkbtn" data-act="setup">Set it up in a minute</button>')
+  :isAndroid?'Enter your steps here. In the Lifebar Android app they come straight from your phone. <button class="linkbtn" data-act="apkhelp">Get the app</button>'
+  :'Enter your steps here. Automatic step tracking is in the Lifebar Android app.';
+ $('#bgrid').innerHTML=`<div class="tile" style="--c:var(--s)"><small>Steps today</small><span class="v">${fmt(steps?steps.n:0)}</span><small>of ${fmt(sg)}</small></div>
+  <div class="tile" style="--c:var(--h)"><small>Healthy meals</small><span class="v">${fmt(doneAmt('meal'))}</span><button class="mini" data-q="meal" data-n="1">+1 meal</button></div>
+  <div class="tile" style="--c:var(--h)"><small>2 liters of water</small><span class="v">${water?'Done':'Not yet'}</span>${water?'':'<button class="mini" data-q="water" data-n="1">Check off</button>'}</div>
+  <div class="tile"><small>BMI</small><span class="v">${b?dec(b):'–'}</span><small>${S.kg?dec(S.kg)+' kg':'Add your weight in Profile'}</small></div>`;
  $('#quests').innerHTML=quests().map(q=>{
   const A=AC[q.a],have=doneAmt(q.a),done=have>=q.n,est=Math.round(q.n*A.r*mult(A.k));
   let act;
-  if(done) act=`<span class="ok" aria-label="Gata"><svg><use href="#i-check"/></svg></span>`;
+  if(done) act=`<span class="ok" aria-label="Done"><svg><use href="#i-check"/></svg></span>`;
   else if(q.a==='steps') act=`<span class="tag">${fmt(have)} / ${fmt(q.n)}</span>`;
-  else act=`<button class="mini" data-q="${q.a}" data-n="${q.n}">Gata</button>`;
-  return `<li style="--c:var(--${A.k})"><span class="dot"></span><span class="qt">${esc(q.t)}<small>${NAME[A.k]} · +${est} puncte</small></span>${act}</li>`;
+  else act=`<button class="mini" data-q="${q.a}" data-n="${q.n}">Done</button>`;
+  return `<li style="--c:var(--${A.k})"><span class="dot"></span><span class="qt">${esc(q.t)}<small>${NAME[A.k]} · +${est} points</small></span>${act}</li>`;
  }).join('');
  $('#tests').innerHTML=K.map(k=>{
   const L=S.lvl[k],nd=need(L),xp=S.xp[k];
-  if(L>=MAXL) return `<li style="--c:var(--${k})"><span class="dot"></span><span class="qt"><b>${NAME[k]}</b><small>Ai atins nivelul maxim.</small></span></li>`;
+  if(L>=MAXL) return `<li style="--c:var(--${k})"><span class="dot"></span><span class="qt"><b>${NAME[k]}</b><small>You reached the max level.</small></span></li>`;
   const ready=xp>=nd;
-  return `<li style="--c:var(--${k})"><span class="dot"></span><span class="qt"><b>${NAME[k]} → nivel ${L+1}</b><small>${esc(test(k,L))}</small></span>${ready?`<button class="mini" data-test="${k}">Am trecut-o</button>`:`<span class="tag">încă ${fmt(nd-xp)} XP</span>`}</li>`;
+  return `<li style="--c:var(--${k})"><span class="dot"></span><span class="qt"><b>${NAME[k]} → level ${L+1}</b><small>${esc(test(k,L))}</small></span>${ready?`<button class="mini" data-test="${k}">I passed it</button>`:`<span class="tag">${fmt(nd-xp)} XP to go</span>`}</li>`;
  }).join('');
  $('#ladderBody').innerHTML=K.map(k=>{
   const L=S.lvl[k],items=[];
-  for(let i=1;i<MAXL;i++) items.push(`<li class="${i<L?'done':i===L?'cur':''}"><b>Nivel ${i+1}</b>${esc(test(k,i))}</li>`);
-  return `<h4 style="color:var(--${k})">${NAME[k]}${k==='s'&&S.low?' · impact redus până la nivelul 7':''}</h4><ol class="lad" style="--c:var(--${k})">${items.join('')}</ol>`;
+  for(let i=1;i<MAXL;i++) items.push(`<li class="${i<L?'done':i===L?'cur':''}"><b>Level ${i+1}</b>${esc(test(k,i))}</li>`);
+  return `<h4 style="color:var(--${k})">${NAME[k]}${k==='s'&&S.low?' · low impact until level 7':''}</h4><ol class="lad" style="--c:var(--${k})">${items.join('')}</ol>`;
  }).join('');
 }
 
@@ -398,9 +426,9 @@ function renderLog(){
  $$('.pick button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===LK));
  $('#pickHelp').textContent=HELP[LK];
  const acts=ACT.filter(a=>a.k===LK&&!a.hid), groups=[...new Set(acts.map(a=>a.g))], D=dayR(today());
- $('#acts').innerHTML=groups.map(g=>`<h4>${g}</h4><div class="chips" style="--c:var(--${LK})">${acts.filter(a=>a.g===g).map(a=>`<button class="chip" data-a="${a.id}" aria-pressed="${LA===a.id}">${a.n}${a.b&&D.e.some(e=>e.a===a.id)?' ✓':''}</button>`).join('')}</div>`).join('');
+ $('#acts').innerHTML=groups.map(g=>`<h4>${esc(g)}</h4><div class="chips" style="--c:var(--${LK})">${acts.filter(a=>a.g===g).map(a=>`<button class="chip" data-a="${a.id}" aria-pressed="${LA===a.id}">${esc(a.n)}${a.b&&D.e.some(e=>e.a===a.id)?' ✓':''}</button>`).join('')}</div>`).join('');
  const es=[...D.e].reverse();
- $('#todayLog').innerHTML=es.length?es.map(e=>{const A=AC[e.a]||{n:e.a,k:'h',u:''};return `<li style="--c:var(--${A.k})"><span class="dot"></span><span class="qt">${esc(A.n)}${A.b?'':' · '+fmt(e.n)+' '+esc(A.u)}<small>${NAME[A.k]}</small></span><span class="pts">+${num(e.p)}</span><button class="x" data-del="${esc(e.id)}" aria-label="Șterge"><svg><use href="#i-x"/></svg></button></li>`}).join(''):'<li class="mut">Nimic încă azi. Alege o activitate de mai sus.</li>';
+ $('#todayLog').innerHTML=es.length?es.map(e=>{const A=AC[e.a]||{n:e.a,k:'h',u:''};return `<li style="--c:var(--${A.k})"><span class="dot"></span><span class="qt">${esc(A.n)}${A.b?'':' · '+fmt(e.n)+' '+esc(unitOf(A,e.n))}<small>${NAME[A.k]}</small></span><span class="pts">+${num(e.p)}</span><button class="x" data-del="${esc(e.id)}" aria-label="Delete"><svg><use href="#i-x"/></svg></button></li>`}).join(''):'<li class="mut">Nothing yet today. Pick an activity above.</li>';
  updPrev();
 }
 function selectAct(a){
@@ -408,18 +436,18 @@ function selectAct(a){
  $('#actForm').hidden=false; $('#actForm').style.setProperty('--c','var(--'+A.k+')');
  $('#actName').textContent=A.n; $('#amtRow').hidden=!!A.b;
  $('#amt').value=a==='steps'?(dayR(today()).e.find(e=>e.a==='steps')?.n||A.d):A.d;
- $('#amt').step=A.st||1; $('#unit').textContent=A.u;
- $('#addBtn').textContent=A.b?'Bifează':a==='steps'?'Salvează pașii':'Adaugă';
+ $('#amt').step=1; $('#unit').textContent=A.u;
+ $('#addBtn').textContent=A.b?'Check off':a==='steps'?'Save steps':'Add';
  renderLog();
 }
 function updPrev(){
  if(!LA||!S) return;
  const A=AC[LA],n=A.b?1:num($('#amt').value),{p,capped}=calcPts(LA,n),m=mult(A.k);
- let t='≈ +'+p+' puncte '+NAME[A.k];
- if(m>1) t+=' · streak ×'+m.toFixed(2).replace('.',',');
- if(capped) t+=' · ai atins limita de azi';
- if(LA==='steps') t+=' · înlocuiește pașii de azi';
- if(A.b&&dayR(today()).e.some(e=>e.a===LA)) t='Ai bifat deja azi';
+ let t='≈ +'+p+' '+NAME[A.k]+' points';
+ if(m>1) t+=' · streak ×'+m.toFixed(2);
+ if(capped) t+=' · today’s limit reached';
+ if(LA==='steps') t+=' · replaces today’s steps';
+ if(A.b&&dayR(today()).e.some(e=>e.a===LA)) t='Already checked off today';
  $('#prev').textContent=t;
 }
 
@@ -431,10 +459,10 @@ function renderBoard(){
  rows.push(me);
  const sc=r=>BP==='t'?(BS==='all'?num(r.tot):num(r.tk?.[BS])):(r.wk===mk?(BS==='all'?sum(r.wp):num(r.wp?.[BS])):0);
  rows.sort((a,b)=>sc(b)-sc(a));
- $('#board').innerHTML=rows.slice(0,100).map((r,i)=>`<li class="${r.id===me.id?'me':''}"><span class="rk">${i+1}</span><span><b>${esc(String(r.nk||'Jucător').slice(0,24))}${r.id===me.id?(USER||!sb?' (tu)':' (tu, fără cont)'):''}</b><span class="lvs">${K.map(k=>`<span style="color:var(--${k})">${NAME[k]} ${num(r.lv?.[k])||1}</span>`).join('')}</span></span><span class="pts">${fmt(sc(r))}</span></li>`).join('');
- const a=parseK(mk),b=parseK(addDays(mk,6)),f=x=>x.toLocaleDateString('ro-RO',{day:'numeric',month:'short'});
- let note=BP==='w'?'Săptămâna '+f(a)+' – '+f(b):'De la început';
- const extra=!sb?'Serverul nu e configurat încă, deci vezi doar profilul tău.':bErr?bErr:PL===null?'Se încarcă clasamentul…':!USER?'Fă-ți cont din Profil ca să te vadă și ceilalți.':rows.length<2?'Deocamdată ești singur aici. Trimite linkul prietenilor.':'';
+ $('#board').innerHTML=rows.slice(0,100).map((r,i)=>`<li class="${r.id===me.id?'me':''}"><span class="rk">${i+1}</span><span><b>${esc(String(r.nk||'Player').slice(0,24))}${r.id===me.id?(USER||!sb?' (you)':' (you, no account)'):''}</b><span class="lvs">${K.map(k=>`<span style="color:var(--${k})">${NAME[k]} ${num(r.lv?.[k])||1}</span>`).join('')}</span></span><span class="pts">${fmt(sc(r))}</span></li>`).join('');
+ const a=parseK(mk),b=parseK(addDays(mk,6)),f=x=>x.toLocaleDateString('en-GB',{day:'numeric',month:'short'});
+ let note=BP==='w'?f(a)+' – '+f(b):'All time';
+ const extra=!sb?'The server isn’t set up yet, so you only see your own profile.':bErr?bErr:PL===null?'Loading the leaderboard…':!USER?'Create an account in Profile so others can see you.':rows.length<2?'It’s just you for now. Send the link to your friends.':'';
  $('#bNote').textContent=extra?note+' · '+extra:note;
 }
 
@@ -442,45 +470,45 @@ const okImg=s=>typeof s==='string'&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z
 function renderSpots(){
  const list=sb?(SP||[]):LOCALSP;
  if(sErr){$('#spots').innerHTML=`<p class="mut" style="margin-top:14px">${esc(sErr)}</p>`;return}
- if(sb&&SP===null){$('#spots').innerHTML='<p class="mut" style="margin-top:14px">Se încarcă locurile…</p>';return}
- if(!list.length){$('#spots').innerHTML=`<div class="card empty"><svg viewBox="0 0 24 24"><use href="#i-pin"/></svg><h3>Niciun loc încă</h3><p class="mut">Adaugă primul loc unde îți place să meditezi: o poză, câteva cuvinte și linkul din Google Maps.</p></div>`;return}
+ if(sb&&SP===null){$('#spots').innerHTML='<p class="mut" style="margin-top:14px">Loading spots…</p>';return}
+ if(!list.length){$('#spots').innerHTML=`<div class="card empty"><svg viewBox="0 0 24 24"><use href="#i-pin"/></svg><h3>No spots yet</h3><p class="mut">Add the first place where you like to meditate: a photo, a few words and the Google Maps link.</p></div>`;return}
  const t=today();
  $('#spots').innerHTML=list.map(s=>{
   const img=typeof s.photo==='string'&&PHOTO_RE.test(s.photo)?PHOTO_BASE+s.photo:okImg(s.pd)?s.pd:'';
   const url=typeof s.u==='string'&&s.u.startsWith('https://')?s.u:'';
   const done=S?.ci?.[s.id]===t, mine=(USER&&s.by===USER.id)||(!sb&&s.by==='local');
-  return `<article class="spot">${img?`<img src="${esc(img)}" alt="${esc(s.t)}" loading="lazy">`:`<div class="noimg"><svg viewBox="0 0 24 24"><use href="#i-pin"/></svg></div>`}<div class="b"><h3>${esc(s.t)}</h3>${s.d?`<p>${esc(s.d)}</p>`:''}<small>Adăugat de ${esc(String(s.nk||'cineva').slice(0,24))} · ${ago(s.at)}</small><div class="acts">${url?`<a class="btn ghost" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Deschide în Google Maps</a>`:''}<button class="btn" data-ci="${esc(s.id)}" ${done?'disabled':''}>${done?'Ai meditat aici azi':'Am meditat aici · +20 Focus'}</button>${mine?`<button class="btn ghost" data-delspot="${esc(s.id)}">Șterge</button>`:sb?`<button class="btn ghost" data-report="${esc(s.id)}">Raportează</button>`:''}</div></div></article>`;
+  return `<article class="spot">${img?`<img src="${esc(img)}" alt="${esc(s.t)}" loading="lazy">`:`<div class="noimg"><svg viewBox="0 0 24 24"><use href="#i-pin"/></svg></div>`}<div class="b"><h3>${esc(s.t)}</h3>${s.d?`<p>${esc(s.d)}</p>`:''}<small>Added by ${esc(String(s.nk||'someone').slice(0,24))} · ${ago(s.at)}</small><div class="acts">${url?`<a class="btn ghost" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open in Google Maps</a>`:''}<button class="btn" data-ci="${esc(s.id)}" ${done?'disabled':''}>${done?'You meditated here today':'I meditated here · +20 Focus'}</button>${mine?`<button class="btn ghost" data-delspot="${esc(s.id)}">Delete</button>`:sb?`<button class="btn ghost" data-report="${esc(s.id)}">Report</button>`:''}</div></div></article>`;
  }).join('');
 }
 
 function renderAcct(){
  let h;
- if(!sb) h='<h3>Cont</h3><p class="mut">Serverul nu e configurat încă, așa că aplicația merge doar pe acest dispozitiv.</p>';
- else if(USER) h=`<h3>Cont</h3><p>Conectat ca <b>${esc(USER.email)}</b></p><div class="acts"><button class="btn ghost" data-act="logout">Ieși din cont</button><button class="btn ghost" data-act="delacct">Șterge contul</button></div>`;
- else h='<h3>Cont</h3><p class="mut">Fără cont, progresul stă doar pe acest telefon și nu apari în clasament.</p><div class="acts"><button class="btn" data-act="signup">Fă-ți cont</button><button class="btn ghost" data-act="signin">Am deja cont</button></div>';
+ if(!sb) h='<h3>Account</h3><p class="mut">The server isn’t set up yet, so the app only works on this device.</p>';
+ else if(USER) h=`<h3>Account</h3><p>Signed in as <b>${esc(USER.email)}</b></p><div class="acts"><button class="btn ghost" data-act="logout">Sign out</button><button class="btn ghost" data-act="delacct">Delete account</button></div>`;
+ else h='<h3>Account</h3><p class="mut">Without an account, progress stays on this phone only and you don’t appear on the leaderboard.</p><div class="acts"><button class="btn" data-act="signup">Create an account</button><button class="btn ghost" data-act="signin">I have an account</button></div>';
  $('#acct').innerHTML=h;
 }
 function renderConn(){
- let h='<h3>Pași din telefon</h3>';
+ let h='<h3>Steps from your phone</h3>';
  if(NATIVE){
-  if(HC.avail===false) h+='<p>Pașii vin din Health Connect, aplicația Google care adună datele de sănătate de pe telefon. Pe telefonul ăsta lipsește sau trebuie actualizată.</p><div class="acts"><button class="btn" data-act="g-hcinstall">Instalează Health Connect</button></div>';
-  else if(HC.on) h+=`<p>Conectat la Health Connect. Pașii se iau singuri când deschizi aplicația, inclusiv cei de ieri.</p><p class="mut">Health Connect adună pașii din Samsung Health, Google Fit, Fitbit și din ceas. La Samsung Health, pornește sincronizarea cu Health Connect din setările lui.</p>${HC.err?'<p class="err">Ultima citire nu a mers: '+esc(HC.err)+'</p>':''}<div class="acts"><button class="btn ghost" data-act="hcsync">Citește acum</button><button class="btn ghost" data-act="hcdiag">Verifică pașii</button><button class="btn ghost" data-act="setup">Ghid de pornire</button></div>`;
-  else h+='<p>Lasă Lifebar să citească pașii din Health Connect, ca să nu-i mai scrii de mână.</p><p class="mut">Lifebar citește doar numărul de pași. Nu citește și nu scrie nimic altceva.</p><div class="acts"><button class="btn" data-act="hc">Conectează Health Connect</button><button class="btn ghost" data-act="hcdiag">Verifică pașii</button></div>';
+  if(HC.avail===false) h+='<p>Steps come from Health Connect, the Google app that collects health data on your phone. It’s missing on this phone or needs an update.</p><div class="acts"><button class="btn" data-act="g-hcinstall">Install Health Connect</button></div>';
+  else if(HC.on) h+=`<p>Connected to Health Connect. Steps are read automatically when you open the app, including yesterday’s.</p><p class="mut">Health Connect collects steps from Samsung Health, Google Fit, Fitbit and your watch. In Samsung Health, turn on syncing with Health Connect in its settings.</p>${HC.err?'<p class="err">The last read failed: '+esc(HC.err)+'</p>':''}<div class="acts"><button class="btn ghost" data-act="hcsync">Read now</button><button class="btn ghost" data-act="hcdiag">Check steps</button><button class="btn ghost" data-act="setup">Setup guide</button></div>`;
+  else h+='<p>Let Lifebar read your steps from Health Connect, so you don’t have to type them in.</p><p class="mut">Lifebar only reads your step count. It doesn’t read or write anything else.</p><div class="acts"><button class="btn" data-act="hc">Connect Health Connect</button><button class="btn ghost" data-act="hcdiag">Check steps</button></div>';
  }else if(isAndroid){
-  h+=`<p>Pașii vin singuri din telefon doar în aplicația Lifebar pentru Android. Un site nu are voie să-i citească.</p><div class="acts"><a class="btn" href="${esc(APK)}">Descarcă aplicația</a><button class="btn ghost" data-act="apkhelp">Cum o instalez</button></div>`;
+  h+=`<p>Steps come straight from your phone only in the Lifebar Android app. A website isn’t allowed to read them.</p><div class="acts"><a class="btn" href="${esc(APK)}">Download the app</a><button class="btn ghost" data-act="apkhelp">How to install it</button></div>`;
  }else{
-  h+=`<p class="mut">Pe Android, pașii vin singuri din Health Connect în aplicația Lifebar pentru Android. O descarci din Profil, deschizând ${esc(SITE.replace(/^https?:\/\//,''))} pe telefon. Legătura cu Apple Health vine când aplicația apare în App Store.</p>`;
+  h+=`<p class="mut">On Android, steps come in from Health Connect in the Lifebar Android app. You download it from Profile by opening ${esc(SITE.replace(/^https?:\/\//,''))} on your phone. Apple Health support comes when the app is in the App Store.</p>`;
  }
  $('#conn').innerHTML=h;
 }
 function apkHelp(){
- sheet('Aplicația Lifebar pentru Android',[
-  'Apasă „Descarcă”. Dacă Chrome întreabă, alege „Descarcă oricum”.',
-  'Deschide fișierul lifebar.apk din notificare sau din Descărcări.',
-  'Telefonul cere voie să instaleze aplicații din Chrome: apasă Setări, pornește „Permite din această sursă”, apoi revino.',
-  'Apasă Instalează. Dacă apare Play Protect, alege „Mai multe detalii”, apoi „Instalează oricum”.',
-  'Deschide Lifebar, intră în cont și apasă „Conectează Health Connect” din Profil.'
- ],'Aplicația nu e încă în Google Play, de aceea Android cere aceste confirmări. Progresul stă în cont, deci folosești același cont și pe site, și în aplicație.','Descarcă',()=>{location.href=APK});
+ sheet('The Lifebar Android app',[
+  'Tap “Download”. If Chrome asks, choose “Download anyway”.',
+  'Open lifebar.apk from the notification or from Downloads.',
+  'Your phone asks for permission to install apps from Chrome: tap Settings, turn on “Allow from this source”, then go back.',
+  'Tap Install. If Play Protect appears, choose “More details”, then “Install anyway”.',
+  'Open Lifebar, sign in and tap “Connect Health Connect” in Profile.'
+ ],'The app isn’t in Google Play yet, which is why Android asks for these confirmations. Your progress lives in your account, so you use the same account on the website and in the app.','Download',()=>{location.href=APK});
 }
 
 /* ---------- steps from Health Connect (Android app) ---------- */
@@ -497,7 +525,7 @@ async function hcInit(){
  render();
  hcSync(true);
 }
-const errMsg=e=>String(e&&e.message||e||'eroare necunoscută').slice(0,200);
+const errMsg=e=>String(e&&e.message||e||'unknown error').slice(0,200);
 // Pașii dintr-un interval, pe două căi:
 // 1) totalul calculat de Health Connect (fără dubluri între telefon și ceas);
 // 2) înregistrările una câte una, adunate pe fiecare aplicație-sursă; se ia sursa cu cei mai mulți pași.
@@ -518,7 +546,7 @@ async function hcSteps(start,end,full){
    }
    const v=Object.entries(out.src).sort((x,y)=>y[1]-x[1]);
    out.raw=v.length?Math.round(v[0][1]):0; out.top=v.length?v[0][0]:'';
-  }catch(e){out.err+=(out.err?' · ':'')+'Înregistrări: '+errMsg(e)}
+  }catch(e){out.err+=(out.err?' · ':'')+'Records: '+errMsg(e)}
  }
  out.n=Math.max(out.agg||0,out.raw||0);
  return out;
@@ -545,43 +573,43 @@ async function hcSync(force){
  if(VIEW==='me'&&S&&!AUTH) renderConn();
  return n;
 }
-// Ecranul „Verifică pașii”: arată exact ce vede Lifebar în Health Connect.
+// The “Check steps” screen: shows exactly what Lifebar sees in Health Connect.
 async function hcDiag(){
  if(!Health) return;
- toast('Verific Health Connect…');
+ toast('Checking Health Connect…');
  const L=[];
  let avail=null, granted=null;
- try{const a=await Health.isAvailable();avail=!!a.available;L.push('Health Connect: '+(avail?'găsit pe telefon.':'indisponibil ('+(a.reason||'motiv necunoscut')+').'))}catch(e){L.push('Health Connect: nu răspunde ('+errMsg(e)+').')}
+ try{const a=await Health.isAvailable();avail=!!a.available;L.push('Health Connect: '+(avail?'found on this phone.':'unavailable ('+(a.reason||'unknown reason')+').'))}catch(e){L.push('Health Connect: not responding ('+errMsg(e)+').')}
  if(avail){
-  try{const s=await Health.checkAuthorization({read:['steps']});granted=(s.readAuthorized||[]).includes('steps');L.push('Acces la pași: '+(granted?'da.':'nu. Apasă „Conectează Health Connect” și permite Pași.'))}catch(e){L.push('Acces la pași: nu pot verifica ('+errMsg(e)+').')}
+  try{const s=await Health.checkAuthorization({read:['steps']});granted=(s.readAuthorized||[]).includes('steps');L.push('Step access: '+(granted?'yes.':'no. Tap “Connect Health Connect” and allow Steps.'))}catch(e){L.push('Step access: can’t check ('+errMsg(e)+').')}
  }
  let r=null;
  if(avail&&granted!==false){
   const now=new Date(), t0=new Date(now.getFullYear(),now.getMonth(),now.getDate());
   r=await hcSteps(t0,now,true);
-  L.push('Totalul de azi din Health Connect: '+(r.agg===null?'nu a mers':fmt(r.agg)+' pași')+'.');
+  L.push('Today’s total in Health Connect: '+(r.agg===null?'failed':fmt(r.agg)+' steps')+'.');
   const src=Object.entries(r.src).sort((a,b)=>b[1]-a[1]);
-  L.push(r.count?'Înregistrări de azi: '+r.count+'. Pe aplicații: '+src.map(([k,v])=>k+' '+fmt(v)).join(', ')+'.':'Înregistrări de azi: niciuna. Nicio aplicație nu a trimis pași în Health Connect azi.');
-  if(r.err) L.push('Eroare: '+r.err);
+  L.push(r.count?'Today’s records: '+r.count+'. By app: '+src.map(([k,v])=>k+' '+fmt(v)).join(', ')+'.':'Today’s records: none. No app sent steps to Health Connect today.');
+  if(r.err) L.push('Error: '+r.err);
  }
  let tip='';
- if(avail===false) tip='Instalează sau actualizează Health Connect din Google Play, apoi revino.';
- else if(granted===false) tip='Lifebar nu are voie să citească pașii. Apasă „Conectează Health Connect” din Profil.';
- else if(r&&r.err&&!r.count&&!r.agg) tip='Health Connect a refuzat citirea. Deschide Setări Health Connect → Aplicații → Lifebar, verifică dacă Pași e permis, apoi încearcă din nou.';
- else if(r&&!r.count&&!r.agg) tip='Aplicația în care vezi pașii nu îi trimite în Health Connect. În Samsung Health: Setări → Health Connect, apoi permite-i să scrie Pași. În Google Fit: Profil → Setări → Health Connect. Deschide apoi Samsung Health sau Google Fit o dată, ca să trimită pașii, și revino aici.';
- else if(r&&r.count&&!r.agg) tip='Health Connect are pașii, dar nu îi pune în total. Lifebar îi ia acum direct din înregistrări. Poți verifica în Health Connect: Date și acces → Pași → Prioritatea aplicațiilor.';
- else tip='Totul pare în regulă. Dacă cifra diferă de cea din aplicația ta de sănătate, aceea mai are pași netrimiși în Health Connect; se actualizează în câteva minute.';
+ if(avail===false) tip='Install or update Health Connect from Google Play, then come back.';
+ else if(granted===false) tip='Lifebar isn’t allowed to read your steps. Tap “Connect Health Connect” in Profile.';
+ else if(r&&r.err&&!r.count&&!r.agg) tip='Health Connect refused the read. Open Health Connect settings → App permissions → Lifebar, check that Steps is allowed, then try again.';
+ else if(r&&!r.count&&!r.agg) tip='The app where you see your steps isn’t sending them to Health Connect. In Samsung Health: Settings → Health Connect, then allow it to write Steps. In Google Fit: Profile → Settings → Health Connect. Then open Samsung Health or Google Fit once so it sends the steps, and come back here.';
+ else if(r&&r.count&&!r.agg) tip='Health Connect has your steps but leaves them out of its total. Lifebar now reads them straight from the records. You can check in Health Connect: Data and access → Steps → App priority.';
+ else tip='Everything looks fine. If the number differs from your health app, that app still has steps it hasn’t sent to Health Connect; it updates within a few minutes.';
  HC.at=0; hcSync(true);
- sheet('Verificarea pașilor',L,tip,'Setări Health Connect',()=>Health.openHealthConnectSettings().catch(()=>toast('Caută „Health Connect” în Google Play.')));
+ sheet('Step check',L,tip,'Health Connect settings',()=>Health.openHealthConnectSettings().catch(()=>toast('Search for “Health Connect” in Google Play.')));
 }
 
 /* ---------- first-run guide (Android app) ---------- */
 const FIT=[
- {pkg:'com.sec.android.app.shealth',name:'Samsung Health',how:['Apasă „Deschide Samsung Health”.','Sus, în dreapta, apasă ⋮ sau ≡, apoi Setări.','Intră la Health Connect și permite-i lui Samsung Health să scrie Pași. Poți alege și „Permite tot”.','Revino în Lifebar. Verific singur dacă au venit pașii.']},
- {pkg:'com.google.android.apps.fitness',name:'Google Fit',how:['Apasă „Deschide Google Fit”.','Jos, apasă Profil, apoi rotița de setări de sus.','Apasă „Gestionează Health Connect” și pornește sincronizarea.','Revino în Lifebar. Verific singur dacă au venit pașii.']},
- {pkg:'com.fitbit.FitbitMobile',name:'Fitbit',how:['Apasă „Deschide Fitbit”.','Apasă poza ta de profil, apoi Setări aplicație.','Intră la Health Connect și pornește sincronizarea.','Revino în Lifebar. Verific singur dacă au venit pașii.']}
+ {pkg:'com.sec.android.app.shealth',name:'Samsung Health',how:['Tap “Open Samsung Health”.','At the top right, tap ⋮ or ≡, then Settings.','Go to Health Connect and allow Samsung Health to write Steps. You can also choose “Allow all”.','Come back to Lifebar. It checks for your steps automatically.']},
+ {pkg:'com.google.android.apps.fitness',name:'Google Fit',how:['Tap “Open Google Fit”.','At the bottom, tap Profile, then the settings gear at the top.','Tap “Manage Health Connect” and turn on syncing.','Come back to Lifebar. It checks for your steps automatically.']},
+ {pkg:'com.fitbit.FitbitMobile',name:'Fitbit',how:['Tap “Open Fitbit”.','Tap your profile picture, then App Settings.','Go to Health Connect and turn on syncing.','Come back to Lifebar. It checks for your steps automatically.']}
 ];
-const FITX=['Deschide aplicația în care vezi pașii.','Caută în setările ei „Health Connect”.','Permite-i să scrie Pași în Health Connect.','Revino în Lifebar. Verific singur dacă au venit pașii.'];
+const FITX=['Open the app where you see your steps.','Look for “Health Connect” in its settings.','Allow it to write Steps to Health Connect.','Come back to Lifebar. It checks for your steps automatically.'];
 const APPN={'com.google.android.apps.healthdata':'Health Connect','com.xiaomi.wearable':'Mi Fitness','com.huawei.health':'Huawei Health'};
 function appName(p){const a=FIT.find(x=>x.pkg===p);return a?a.name:APPN[p]||p||'necunoscut'}
 const G={open:false,auto:false,want:false,apps:null,app:'',steps:0,day:'',src:'',err:'',denied:false,perm:'',busy:false,timer:0,now:0};
@@ -619,10 +647,10 @@ async function gCheck(){
  try{
   const now=new Date(), t0=new Date(now.getFullYear(),now.getMonth(),now.getDate()), y0=new Date(t0);
   y0.setDate(y0.getDate()-1);
-  let r=await hcSteps(t0,now,true), day='azi';
-  if(!r.n){const ry=await hcSteps(y0,t0,true);if(ry.n){r=ry;day='ieri'}}
+  let r=await hcSteps(t0,now,true), day='today';
+  if(!r.n){const ry=await hcSteps(y0,t0,true);if(ry.n){r=ry;day='yesterday'}}
   G.err=r.n?'':r.err;
-  if(r.n){G.steps=r.n;G.day=day;G.src=r.top.replace(/ \(.*\)$/,'');HC.at=0;hcSync(true);toast('Merge! Pașii vin din telefon.')}
+  if(r.n){G.steps=r.n;G.day=day;G.src=r.top.replace(/ \(.*\)$/,'');HC.at=0;hcSync(true);toast('It works! Steps are coming from your phone.')}
  }catch(e){G.err=errMsg(e)}
  G.busy=false;
  renderSetup(); gTimer();
@@ -644,37 +672,37 @@ function renderSetup(){
  const app=FIT.find(x=>x.pkg===G.app)||null;
  const li=(n,st,title,sub,body)=>`<li class="gs ${st}" data-gs="${n}"><div class="gh"><span class="gn" aria-hidden="true">${st==='done'?'✓':n}</span><span><b>${title}</b>${sub?'<small>'+sub+'</small>':''}</span></div>${body?'<div class="gb">'+body+'</div>':''}</li>`;
  let h='', b='';
- // 1. Lifebar are voie să citească pașii
+ // 1. Lifebar may read steps
  if(!s1){
-  if(HC.avail===null) b='<p class="wait"><i class="pulse"></i>Caut Health Connect pe telefon…</p>';
-  else if(!HC.avail) b='<p>Pașii trec prin Health Connect, aplicația Google pentru datele de sănătate. Pe telefonul tău lipsește sau trebuie actualizată.</p><div class="acts"><button class="btn" data-act="g-hcinstall">Instalează Health Connect</button></div><small>După instalare, revino aici.</small>';
-  else b='<p>Apasă butonul, apoi în fereastra Health Connect pornește Pași și apasă Permite. Lifebar citește doar numărul de pași.</p><div class="acts"><button class="btn" data-act="g-perm">Permite pașii</button></div>'
-   +(G.denied?'<p class="err">Accesul nu a fost dat. Dacă fereastra nu mai apare, deschide Setări Health Connect → Permisiuni aplicații → Lifebar și pornește Pași.</p><div class="acts"><button class="btn ghost" data-act="hcset">Setări Health Connect</button></div>':'');
+  if(HC.avail===null) b='<p class="wait"><i class="pulse"></i>Looking for Health Connect on your phone…</p>';
+  else if(!HC.avail) b='<p>Steps go through Health Connect, Google’s app for health data. It’s missing on your phone or needs an update.</p><div class="acts"><button class="btn" data-act="g-hcinstall">Install Health Connect</button></div><small>After installing it, come back here.</small>';
+  else b='<p>Tap the button, then in the Health Connect window turn on Steps and tap Allow. Lifebar only reads your step count.</p><div class="acts"><button class="btn" data-act="g-perm">Allow steps</button></div>'
+   +(G.denied?'<p class="err">Access wasn’t given. If the window no longer appears, open Health Connect settings → App permissions → Lifebar and turn on Steps.</p><div class="acts"><button class="btn ghost" data-act="hcset">Health Connect settings</button></div>':'');
  }
- h+=li(1,s1?'done':'now','Dă-i voie lui Lifebar la pași',s1?'Acces dat în Health Connect.':'',b);
- // 2. aplicația de pași îi trimite în Health Connect
+ h+=li(1,s1?'done':'now','Let Lifebar see your steps',s1?'Access granted in Health Connect.':'',b);
+ // 2. the step app sends steps to Health Connect
  b='';
  if(s1&&!s3){
   if(G.apps&&G.apps.length>1) b+='<div class="segc">'+G.apps.map(p=>`<button data-gapp="${esc(p)}" aria-pressed="${p===G.app}">${esc(appName(p))}</button>`).join('')+'</div>';
   b+='<ol class="steps">'+(app?app.how:FITX).map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol>';
-  b+='<div class="acts">'+(app?`<button class="btn" data-act="g-open">Deschide ${esc(app.name)}</button>`:'')+'<button class="btn ghost" data-act="hcset">Setări Health Connect</button></div>';
-  b+='<small>Numele meniurilor pot diferi puțin de la o versiune la alta.</small>';
+  b+='<div class="acts">'+(app?`<button class="btn" data-act="g-open">Open ${esc(app.name)}</button>`:'')+'<button class="btn ghost" data-act="hcset">Health Connect settings</button></div>';
+  b+='<small>Menu names can differ slightly between versions.</small>';
  }
- h+=li(2,s3?'done':s1?'now':'todo',esc(app?app.name:'Aplicația ta de pași')+' trimite pașii',s3?'Merge.':'',b);
- // 3. verificare
+ h+=li(2,s3?'done':s1?'now':'todo',esc(app?app.name:'Your step app')+' sends your steps',s3?'Working.':'',b);
+ // 3. check
  b='';
  if(s1&&!s3){
-  b='<p class="wait"><i class="pulse"></i>Aștept pașii. Verific singur la câteva secunde.</p><small>'+(app?esc(app.name)+' trimite pașii când îl deschizi sau la câteva minute.':'Pașii ajung când aplicația ta îi trimite, de obicei în câteva minute.')+' Dacă azi ai 0 pași, fă câțiva cu telefonul la tine.</small>'
-   +(G.err?'<p class="err">Ultima verificare nu a mers: '+esc(G.err)+'</p>':'')
-   +'<div class="acts"><button class="btn ghost" data-act="g-check">Verifică acum</button><button class="btn ghost" data-act="hcdiag">Vezi detalii</button></div>';
+  b='<p class="wait"><i class="pulse"></i>Waiting for steps. Checking every few seconds.</p><small>'+(app?esc(app.name)+' sends steps when you open it or every few minutes.':'Steps arrive when your app sends them, usually within a few minutes.')+' If you have 0 steps today, walk a little with your phone.</small>'
+   +(G.err?'<p class="err">The last check failed: '+esc(G.err)+'</p>':'')
+   +'<div class="acts"><button class="btn ghost" data-act="g-check">Check now</button><button class="btn ghost" data-act="hcdiag">See details</button></div>';
  }
- h+=li(3,s3?'done':s1?'now':'todo','Verific că ajung pașii',s3?'Am primit '+fmt(G.steps)+' pași de '+G.day+(G.src?', de la '+esc(G.src):'')+'.':'',b);
- // 4. anunțul
+ h+=li(3,s3?'done':s1?'now':'todo','Checking that steps arrive',s3?'Got '+fmt(G.steps)+' of '+G.day+'’s steps'+(G.src?' from '+esc(G.src):'')+'.':'',b);
+ // 4. reminder
  if(Notif){
   b='';
-  if(now===4) b='<p>Dacă într-o zi nu mai ajung pași în Lifebar, telefonul îți arată o notificare care te aduce aici. Doar atât.</p><div class="acts"><button class="btn" data-act="g-notif">Pornește anunțul</button><button class="btn ghost" data-act="g-nonotif">Nu, mulțumesc</button></div>'
-   +(G.perm==='denied'?'<p class="err">Notificările sunt oprite pentru Lifebar. Pornește-le din Setări → Aplicații → Lifebar → Notificări, apoi apasă din nou.</p>':'');
-  h+=li(4,s4?'done':now===4?'now':'todo','Anunță-mă dacă pașii se opresc',s4?(notifOn()?'Pornit.':'Fără anunțuri.'):'',b);
+  if(now===4) b='<p>If steps stop reaching Lifebar one day, your phone shows a notification that brings you here. That’s all.</p><div class="acts"><button class="btn" data-act="g-notif">Turn on the reminder</button><button class="btn ghost" data-act="g-nonotif">No, thanks</button></div>'
+   +(G.perm==='denied'?'<p class="err">Notifications are off for Lifebar. Turn them on in Settings → Apps → Lifebar → Notifications, then tap again.</p>':'');
+  h+=li(4,s4?'done':now===4?'now':'todo','Tell me if steps stop',s4?(notifOn()?'On.':'No reminders.'):'',b);
  }
  $('#gSteps').innerHTML=h;
  $('#gAll').hidden=!!now;
@@ -684,16 +712,16 @@ function renderSetup(){
 }
 async function gPerm(){
  let r;
- try{r=await Health.requestAuthorization({read:['steps']})}catch(e){return toast('Nu am putut deschide Health Connect.')}
+ try{r=await Health.requestAuthorization({read:['steps']})}catch(e){return toast('Couldn’t open Health Connect.')}
  HC.on=(r.readAuthorized||[]).includes('steps');
  G.denied=!HC.on;
- if(HC.on){store.set(LHC,'1');toast('Acces dat. Acum verific pașii.')}
+ if(HC.on){store.set(LHC,'1');toast('Access granted. Now checking your steps.')}
  renderSetup(); gCheck();
 }
 async function openApp(url){
- if(!Launch) throw new Error('fără AppLauncher');
+ if(!Launch) throw new Error('AppLauncher missing');
  const r=await Launch.openUrl({url});
- if(!r.completed) throw new Error('nu s-a deschis');
+ if(!r.completed) throw new Error('not opened');
 }
 function hcInstall(){
  Health.openHealthConnectSettings()
@@ -702,13 +730,13 @@ function hcInstall(){
 }
 async function gNotif(){
  try{G.perm=(await Notif.requestPermissions()).display}catch(e){G.perm='denied'}
- if(G.perm==='granted'){store.set(LNOTIF,'1');toast('Anunțul e pornit.');HC.at=0;hcSync(true)}
+ if(G.perm==='granted'){store.set(LNOTIF,'1');toast('The reminder is on.');HC.at=0;hcSync(true)}
  renderSetup();
 }
 // Anunțul „pașii nu mai vin”. Telefonul nu poate citi pașii cu Lifebar închis, așa că anunțul
 // se programează pentru a doua zi la prânz când Lifebar nu vede pași și se anulează când îi vede.
 const REM=7001;
-const notifChannel=()=>Notif.createChannel({id:'pasi',name:'Pașii din telefon',description:'Anunț când pașii nu mai ajung în Lifebar',importance:3,visibility:1});
+const notifChannel=()=>Notif.createChannel({id:'pasi',name:'Phone steps',description:'A reminder when steps stop reaching Lifebar',importance:3,visibility:1});
 async function planReminder(ok){
  if(!Notif||store.get(LNOTIF)!=='1') return;
  try{
@@ -717,8 +745,8 @@ async function planReminder(ok){
   if(notifications.some(x=>x.id===REM)) return;
   await notifChannel();
   const at=new Date(); at.setDate(at.getDate()+1); at.setHours(12,0,0,0);
-  await Notif.schedule({notifications:[{id:REM,channelId:'pasi',title:'Pașii nu mai ajung în Lifebar',
-   body:HC.on?'De ieri n-a venit niciun pas din telefon. Atinge și verificăm împreună într-un minut.':'Lifebar nu are voie să citească pașii. Atinge ca să repornești legătura.',
+  await Notif.schedule({notifications:[{id:REM,channelId:'pasi',title:'Steps aren’t reaching Lifebar',
+   body:HC.on?'No steps have come from your phone since yesterday. Tap and we’ll check it together in a minute.':'Lifebar isn’t allowed to read your steps. Tap to reconnect.',
    schedule:{at,allowWhileIdle:true},extra:{go:'setup'}}]});
  }catch(e){}
 }
@@ -727,7 +755,7 @@ function renderMe(){
  renderAcct();
  renderConn();
  const b=bmi(num($('#pKg').value),num($('#pCm').value));
- $('#pBmi').textContent=b?'IMC '+dec(b)+(b>=30?'. Traseul cu impact redus e recomandat.':'.'):'';
+ $('#pBmi').textContent=b?'BMI '+dec(b)+(b>=30?'. The low-impact track is recommended.':'.'):'';
  $('#pSync').textContent=SYNCS[SYNC][2];
 }
 function fillProf(){$('#pNick').value=S.nick;$('#pKg').value=S.kg||'';$('#pCm').value=S.cm||'';$('#pLow').checked=S.low}
@@ -742,9 +770,9 @@ const iosOther=isIOS&&/CriOS|FxiOS|EdgiOS|OPiOS/.test(UA);
 const siteUrl=()=>NATIVE?SITE:location.origin+location.pathname;
 function instInfo(){
  if(NATIVE||standalone()) return null;
- if(inApp&&(isIOS||isAndroid)) return {t:'Ești în browserul altei aplicații. Deschide Lifebar în '+(isIOS?'Safari':'Chrome')+' ca să-l poți pune pe ecran.',b:'Arată-mi cum'};
- if(deferredPrompt) return {t:isIOS||isAndroid?'Pune Lifebar pe ecranul telefonului, ca pe o aplicație.':'Instalează Lifebar ca aplicație pe calculator.',b:'Instalează'};
- if(isIOS||isAndroid) return {t:'Pune Lifebar pe ecranul telefonului, ca pe o aplicație.',b:'Arată-mi cum'};
+ if(inApp&&(isIOS||isAndroid)) return {t:'You’re in another app’s browser. Open Lifebar in '+(isIOS?'Safari':'Chrome')+' to add it to your home screen.',b:'Show me how'};
+ if(deferredPrompt) return {t:isIOS||isAndroid?'Add Lifebar to your home screen, like an app.':'Install Lifebar as an app on your computer.',b:'Install'};
+ if(isIOS||isAndroid) return {t:'Add Lifebar to your home screen, like an app.',b:'Show me how'};
  return null;
 }
 function renderInstall(){
@@ -757,10 +785,10 @@ function renderInstall(){
   el.querySelector('[data-inst-b]').textContent=I.b;
  });
  const st=NATIVE||standalone();
- $('#pInstTxt').textContent=NATIVE?'Folosești aplicația Lifebar pentru Android. Trimite linkul prietenilor ca să vă vedeți în clasament.':st?'Lifebar e instalat pe acest telefon.'+(isAndroid?' Ține apăsat pe iconiță pentru scurtături: Adaugă activitate, Locuri și Clasament.':'')
-  :I?I.t:'Pe telefon, deschide '+siteUrl().replace(/^https?:\/\//,'')+' în Chrome (Android) sau Safari (iPhone) și pune aplicația pe ecran de acolo.';
+ $('#pInstTxt').textContent=NATIVE?'You’re using the Lifebar Android app. Send the link to your friends so you can see each other on the leaderboard.':st?'Lifebar is installed on this phone.'+(isAndroid?' Press and hold the icon for shortcuts: Add activity, Spots and Leaderboard.':'')
+  :I?I.t:'On your phone, open '+siteUrl().replace(/^https?:\/\//,'')+' in Chrome (Android) or Safari (iPhone) and add the app to your home screen from there.';
  $('#pInstBtn').hidden=st;
- $('#pInstBtn').textContent=!I?'Cum o pun pe telefon':I.b==='Instalează'?'Instalează aplicația':I.b;
+ $('#pInstBtn').textContent=!I?'How to put it on my phone':I.b==='Install'?'Install the app':I.b;
 }
 async function install(){
  if(deferredPrompt&&!inApp){
@@ -768,21 +796,21 @@ async function install(){
   p.prompt();
   let ch=null;try{ch=await p.userChoice}catch(e){}
   renderInstall();
-  if(ch&&ch.outcome==='accepted') toast('Gata! Găsești Lifebar pe ecranul telefonului.');
+  if(ch&&ch.outcome==='accepted') toast('Done! You’ll find Lifebar on your home screen.');
   return;
  }
- const why='Browserul din WhatsApp, Instagram sau Facebook nu poate pune aplicații pe ecran.';
- if(inApp&&isAndroid) return sheet('Deschide în Chrome',['Apasă butonul de mai jos ca să deschizi Lifebar în Chrome.','Dacă nu se întâmplă nimic, apasă meniul ⋮ din colțul de sus și alege „Deschide în Chrome” sau „Deschide în browser”.','În Chrome, apasă Instalează.'],why,'Deschide în Chrome',()=>{location.href='intent://'+location.host+location.pathname+'#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url='+encodeURIComponent(siteUrl())+';end'});
- if(inApp&&isIOS) return sheet('Deschide în Safari',['Apasă butonul ⋯ sau iconița cu busola din colțul ecranului.','Alege „Deschide în Safari”.','În Safari, apasă Share, apoi „Adaugă pe ecranul principal”.'],why);
- if(iosOther) return sheet('Pune Lifebar pe ecran',['Apasă butonul Share, pătratul cu săgeată în sus, de lângă bara de adresă.','Alege „Adaugă pe ecranul principal”. Dacă nu apare, deschide linkul în Safari.','Apasă „Adaugă”.'],'Apoi deschide Lifebar din iconița de pe ecran.');
- if(isIOS) return sheet('Pune Lifebar pe ecran',['Apasă butonul Share din Safari: pătratul cu săgeată în sus. Pe iOS 26 îl găsești în meniul ⋯ din bara de jos.','Derulează și alege „Adaugă pe ecranul principal”.','Apasă „Adaugă”.'],'Apoi deschide Lifebar din iconița de pe ecran. Pornește pe tot ecranul, ca o aplicație.');
- if(isAndroid) return sheet('Pune Lifebar pe ecran',['Apasă meniul ⋮ din colțul din dreapta sus al Chrome.','Alege „Instalează aplicația” sau „Adaugă pe ecranul de pornire”.','Confirmă cu „Instalează”.'],'Pe Samsung Internet: meniul ≡, apoi „Adaugă pagina la” și „Ecran de pornire”.');
- return sheet('Pune Lifebar pe telefon',['Deschide pe telefon '+siteUrl().replace(/^https?:\/\//,'')+'. Cel mai simplu e să-ți trimiți linkul cu butonul „Trimite linkul”.','Pe Android, în Chrome: apasă Instalează.','Pe iPhone, în Safari: Share, apoi „Adaugă pe ecranul principal”.'],'Pe calculator, în Chrome sau Edge, poți instala Lifebar din iconița de instalare din bara de adresă.');
+ const why='The browser inside WhatsApp, Instagram or Facebook can’t add apps to your home screen.';
+ if(inApp&&isAndroid) return sheet('Open in Chrome',['Tap the button below to open Lifebar in Chrome.','If nothing happens, tap the ⋮ menu in the top corner and choose “Open in Chrome” or “Open in browser”.','In Chrome, tap Install.'],why,'Open in Chrome',()=>{location.href='intent://'+location.host+location.pathname+'#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url='+encodeURIComponent(siteUrl())+';end'});
+ if(inApp&&isIOS) return sheet('Open in Safari',['Tap the ⋯ button or the compass icon in the corner of the screen.','Choose “Open in Safari”.','In Safari, tap Share, then “Add to Home Screen”.'],why);
+ if(iosOther) return sheet('Add Lifebar to your home screen',['Tap the Share button, the square with an up arrow, next to the address bar.','Choose “Add to Home Screen”. If it’s not there, open the link in Safari.','Tap “Add”.'],'Then open Lifebar from the icon on your home screen.');
+ if(isIOS) return sheet('Add Lifebar to your home screen',['Tap the Share button in Safari: the square with an up arrow. On iOS 26 it’s in the ⋯ menu in the bottom bar.','Scroll down and choose “Add to Home Screen”.','Tap “Add”.'],'Then open Lifebar from the icon on your home screen. It opens full screen, like an app.');
+ if(isAndroid) return sheet('Add Lifebar to your home screen',['Tap the ⋮ menu in the top right corner of Chrome.','Choose “Install app” or “Add to Home screen”.','Confirm with “Install”.'],'In Samsung Internet: the ≡ menu, then “Add page to” and “Home screen”.');
+ return sheet('Put Lifebar on your phone',['Open '+siteUrl().replace(/^https?:\/\//,'')+' on your phone. The easiest way is to send yourself the link with the “Send the link” button.','On Android, in Chrome: tap Install.','On iPhone, in Safari: Share, then “Add to Home Screen”.'],'On a computer, in Chrome or Edge, you can install Lifebar from the install icon in the address bar.');
 }
 async function share(){
- const url=siteUrl(), text='Hai în Lifebar: Health, Stamina și Focus din sport, mâncat sănătos și meditație. Vezi cine urcă mai repede în clasament.';
+ const url=siteUrl(), text='Join me on Lifebar: Health, Stamina and Focus from workouts, healthy eating and meditation. See who climbs the leaderboard faster.';
  if(navigator.share){try{await navigator.share({title:'Lifebar',text,url})}catch(e){}return}
- try{await navigator.clipboard.writeText(url);toast('Linkul e copiat. Lipește-l într-un mesaj.')}catch(e){toast(url)}
+ try{await navigator.clipboard.writeText(url);toast('Link copied. Paste it into a message.')}catch(e){toast(url)}
 }
 
 function render(){
@@ -815,7 +843,7 @@ function ask(title,body,sm,ok,no,fn){
 function sheet(title,steps,sm,ok,fn){
  $('#mT').textContent=title;$('#mB').hidden=true;$('#mS').textContent=sm||'';
  $('#mL').innerHTML=steps.map(s=>`<li>${esc(s)}</li>`).join('');$('#mL').hidden=false;
- $('#mOk').hidden=!ok;$('#mNo').textContent=ok?'Închide':'Am înțeles';$('.mrow').classList.toggle('one',!ok);
+ $('#mOk').hidden=!ok;$('#mNo').textContent=ok?'Close':'Got it';$('.mrow').classList.toggle('one',!ok);
  if(ok){$('#mOk').textContent=ok;$('#mOk').onclick=()=>{closeM();fn()}}
  $('#modal').hidden=false;(ok?$('#mOk'):$('#mNo')).focus();
 }
@@ -829,16 +857,16 @@ $('#preview').innerHTML=prev3; $('#aPreview').innerHTML=prev3;
 $('#assess').innerHTML=K.map(k=>`<fieldset style="--c:var(--${k})"><legend><svg><use href="#${ICON[k]}"/></svg>${NAME[k]}</legend><p class="mut">${ASSESS[k].q}</p><div class="opts">${ASSESS[k].o.map(([t,v],i)=>`<label class="opt"><input type="radio" name="a${k}" value="${v}"${i===1?' checked':''}><span>${t}</span></label>`).join('')}</div></fieldset>`).join('');
 function onbBmi(){
  const b=bmi(num($('#oKg').value),num($('#oCm').value));
- $('#oBmi').textContent=!b?'':b>=30?'IMC '+dec(b)+'. Pornim Stamina pe traseul cu impact redus (mers, bicicletă, înot) ca să-ți protejăm genunchii. Dacă ai probleme de sănătate, vorbește întâi cu un medic.':'IMC '+dec(b)+'.';
+ $('#oBmi').textContent=!b?'':b>=30?'BMI '+dec(b)+'. Stamina starts on the low-impact track (walking, cycling, swimming) to protect your knees. If you have health problems, talk to a doctor first.':'BMI '+dec(b)+'.';
 }
 $('#oKg').oninput=onbBmi;$('#oCm').oninput=onbBmi;
 $('#onbForm').onsubmit=e=>{
  e.preventDefault();
  const nick=$('#oNick').value.trim().slice(0,24);
- if(!nick){const x=$('#oErr');x.textContent='Alege un nume de jucător.';x.hidden=false;return $('#oNick').focus()}
+ if(!nick){const x=$('#oErr');x.textContent='Pick a player name.';x.hidden=false;return $('#oNick').focus()}
  const lv={};K.forEach(k=>lv[k]=Number(document.querySelector(`input[name=a${k}]:checked`)?.value||1));
  S=fresh(nick,num($('#oKg').value),num($('#oCm').value),lv);
- OPEN=null; save(); go('home'); toast('Profil creat. Prima misiune te așteaptă.');
+ OPEN=null; save(); go('home'); toast('Profile created. Your first mission is waiting.');
 };
 
 /* ---------- events ---------- */
@@ -853,7 +881,7 @@ document.addEventListener('click',e=>{
  if(d.a) return selectAct(d.a);
  if(d.q) return log(d.q,num(d.n));
  if(d.del) return rm(d.del);
- if(d.test){const k=d.test,L=S.lvl[k];return ask('Proba pentru '+NAME[k]+' nivel '+(L+1),test(k,L),'Fii sincer, proba e pentru tine. Mai târziu, un prieten va putea confirma proba sau vei putea atașa un video scurt.','Am trecut-o','Încă nu',()=>passTest(k))}
+ if(d.test){const k=d.test,L=S.lvl[k];return ask(NAME[k]+' level '+(L+1)+' test',test(k,L),'Be honest, the test is for you. Later, a friend will be able to confirm it, or you’ll be able to attach a short video.','I passed it','Not yet',()=>passTest(k))}
  if(d.p){BP=d.p;return renderBoard()}
  if(d.s){BS=d.s;return renderBoard()}
  if(d.ci) return checkin(d.ci);
@@ -864,33 +892,33 @@ document.addEventListener('click',e=>{
  if(d.act==='hc'||d.act==='setup') return openSetup();
  if(d.act==='g-perm') return gPerm();
  if(d.act==='g-hcinstall') return hcInstall();
- if(d.act==='g-open'){const a=FIT.find(x=>x.pkg===G.app);return a&&openApp(a.pkg).catch(()=>toast('Nu am putut deschide '+a.name+'. Deschide-l din meniul telefonului.'))}
+ if(d.act==='g-open'){const a=FIT.find(x=>x.pkg===G.app);return a&&openApp(a.pkg).catch(()=>toast('Couldn’t open '+a.name+'. Open it from your phone’s app list.'))}
  if(d.act==='g-check'){G.err='';return gCheck()}
  if(d.act==='g-notif') return gNotif();
  if(d.act==='g-nonotif'){store.set(LNOTIF,'0');return renderSetup()}
- if(d.act==='hcsync') return hcSync(true).then(n=>toast(!HC.on?'Health Connect nu e conectat.':n?'Azi: '+fmt(n)+' pași în Health Connect.':HC.err?'Citirea pașilor nu a mers. Apasă „Verifică pașii”.':'Health Connect nu are pași de azi. Apasă „Verifică pașii”.'));
+ if(d.act==='hcsync') return hcSync(true).then(n=>toast(!HC.on?'Health Connect isn’t connected.':n?'Today: '+fmt(n)+' steps in Health Connect.':HC.err?'Reading your steps failed. Tap “Check steps”.':'Health Connect has no steps for today. Tap “Check steps”.'));
  if(d.act==='hcdiag') return hcDiag();
- if(d.act==='hcset') return Health&&Health.openHealthConnectSettings().catch(()=>toast('Caută „Health Connect” în Google Play.'));
+ if(d.act==='hcset') return Health&&Health.openHealthConnectSettings().catch(()=>toast('Search for “Health Connect” in Google Play.'));
  if(d.act==='apkhelp') return apkHelp();
  if(d.act==='share') return share();
  if(d.act==='signup') return openAuth('up');
  if(d.act==='signin') return openAuth('in');
  if(d.act==='logout') return logout();
- if(d.act==='delacct') return ask('Ștergi contul?','Se șterg definitiv contul, progresul, profilul din clasament, locurile și pozele tale. Nu se poate anula.','','Șterge contul','Renunță',deleteAccount);
+ if(d.act==='delacct') return ask('Delete your account?','Your account, progress, leaderboard profile, spots and photos are deleted for good. This can’t be undone.','','Delete account','Cancel',deleteAccount);
 });
 $('#minus').onclick=()=>{const A=AC[LA];$('#amt').value=Math.max(0,num($('#amt').value)-(A.st||1));updPrev()};
 $('#plus').onclick=()=>{const A=AC[LA];$('#amt').value=num($('#amt').value)+(A.st||1);updPrev()};
 $('#amt').oninput=updPrev;
 $('#actForm').onsubmit=e=>{e.preventDefault();if(LA)log(LA,$('#amt').value)};
-$('#stepsForm').onsubmit=e=>{e.preventDefault();const v=num($('#stepsIn').value);if(v<=0)return toast('Scrie câți pași ai azi');log('steps',v);$('#stepsIn').value=''};
+$('#stepsForm').onsubmit=e=>{e.preventDefault();const v=num($('#stepsIn').value);if(v<=0)return toast('Enter how many steps you have today');log('steps',v);$('#stepsIn').value=''};
 $('#profForm').onsubmit=e=>{
  e.preventDefault();
- const nick=$('#pNick').value.trim().slice(0,24);if(!nick)return toast('Alege un nume de jucător');
+ const nick=$('#pNick').value.trim().slice(0,24);if(!nick)return toast('Pick a player name');
  S.nick=nick;S.kg=num($('#pKg').value);S.cm=num($('#pCm').value);S.low=$('#pLow').checked;
- save();renderMe();toast('Salvat');
+ save();renderMe();toast('Saved');
 };
 $('#pKg').oninput=renderMe;$('#pCm').oninput=renderMe;
-$('#resetBtn').onclick=()=>ask('Ștergi tot progresul?','Nivelurile, punctele și jurnalul se șterg definitiv. Contul și locurile publicate rămân.','','Șterge tot','Renunță',async()=>{
+$('#resetBtn').onclick=()=>ask('Delete all progress?','Your levels, points and log are deleted for good. Your account and published spots stay.','','Delete everything','Cancel',async()=>{
  if(sb&&USER){try{await sb.from('states').delete().eq('id',USER.id);await sb.from('profiles').delete().eq('id',USER.id)}catch(e){}}
  S=null;OPEN=null;store.del(LS);
  go('home');
@@ -922,8 +950,8 @@ setInterval(()=>{
 
 /* ---------- spots ---------- */
 $('#spotToggle').onclick=()=>{
- if(sb&&!USER){toast('Fă-ți cont ca să publici locuri');return openAuth('up')}
- const f=$('#spotForm');f.hidden=!f.hidden;$('#spotToggle').textContent=f.hidden?'Adaugă un loc':'Închide formularul';if(!f.hidden)$('#spName').focus();
+ if(sb&&!USER){toast('Create an account to share spots');return openAuth('up')}
+ const f=$('#spotForm');f.hidden=!f.hidden;$('#spotToggle').textContent=f.hidden?'Add a spot':'Close the form';if(!f.hidden)$('#spName').focus();
 };
 let prevURL='';
 $('#spPhoto').onchange=()=>{
@@ -958,12 +986,12 @@ $('#spotForm').onsubmit=async e=>{
  const err=$('#spErr'),btn=$('#spSave');err.hidden=true;
  const fail=m=>{err.textContent=m;err.hidden=false};
  const t=$('#spName').value.trim().slice(0,60), d=$('#spDesc').value.trim().slice(0,280);
- if(!t) return fail('Dă-i un nume locului.');
+ if(!t) return fail('Give the spot a name.');
  const map=parseMap($('#spMap').value);
- if(!map) return fail('Lipește un link Google Maps (https://maps.app.goo.gl/…) sau coordonate, de exemplu 44.4268, 26.1025.');
- if(!S) return fail('Fă-ți întâi profilul.');
+ if(!map) return fail('Paste a Google Maps link (https://maps.app.goo.gl/…) or coordinates, for example 44.4268, 26.1025.');
+ if(!S) return fail('Create your profile first.');
  if(sb&&!USER) return openAuth('up');
- btn.disabled=true;btn.textContent='Se publică…';
+ btn.disabled=true;btn.textContent='Publishing…';
  const f=$('#spPhoto').files[0];
  let path=null;
  try{
@@ -981,26 +1009,26 @@ $('#spotForm').onsubmit=async e=>{
    if(f) doc.pd=await toData(await shrink(f,640,.6));
    LOCALSP.unshift(doc);saveLSP();
   }
-  $('#spotForm').reset();$('#spPrev').hidden=true;$('#spotForm').hidden=true;$('#spotToggle').textContent='Adaugă un loc';
-  renderSpots();toast('Locul e publicat');
+  $('#spotForm').reset();$('#spPrev').hidden=true;$('#spotForm').hidden=true;$('#spotToggle').textContent='Add a spot';
+  renderSpots();toast('Spot published');
  }catch(x){
   if(path) sb.storage.from('spots').remove([path]);
-  fail(/fetch|network/i.test(String(x?.message))?'Nu ai internet. Încearcă din nou.':'Nu am putut publica locul. Încearcă din nou.');
+  fail(/fetch|network/i.test(String(x?.message))?'You’re offline. Try again.':'Couldn’t publish the spot. Try again.');
  }
- btn.disabled=false;btn.textContent='Publică locul';
+ btn.disabled=false;btn.textContent='Publish spot';
 };
 function checkin(id){
  if(!S) return;
  S.ci[id]=today();
- if(dayR(today()).e.some(e=>e.a==='spot')){save();render();toast('Bonusul de azi l-ai luat deja. Am notat locul.')}
+ if(dayR(today()).e.some(e=>e.a==='spot')){save();render();toast('You already got today’s bonus. Spot noted.')}
  else log('spot',1);
 }
 function delSpot(id){
- ask('Ștergi locul?','Dispare pentru toată lumea.','','Șterge','Renunță',async()=>{
+ ask('Delete this spot?','It disappears for everyone.','','Delete','Cancel',async()=>{
   if(sb){
    const s=(SP||[]).find(x=>x.id===id);
    const {error}=await sb.from('spots').delete().eq('id',id);
-   if(error) return toast('Nu am putut șterge locul');
+   if(error) return toast('Couldn’t delete the spot');
    if(s&&s.photo&&PHOTO_RE.test(s.photo)) sb.storage.from('spots').remove([s.photo]);
    loadSpots();
   }else{LOCALSP=LOCALSP.filter(x=>x.id!==id);saveLSP();renderSpots()}
@@ -1009,7 +1037,7 @@ function delSpot(id){
 async function report(id){
  if(!USER) return openAuth('in');
  const {error}=await sb.from('reports').insert({spot_id:id});
- toast(!error||error.code==='23505'?'Mulțumim, verificăm locul.':'Nu am putut trimite raportul.');
+ toast(!error||error.code==='23505'?'Thanks, we’ll review this spot.':'Couldn’t send the report.');
 }
 
 /* ---------- boot ---------- */
