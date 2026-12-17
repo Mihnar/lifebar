@@ -63,6 +63,6 @@ Capturile folosesc un profil demonstrativ („Alex”), nu date reale.
 
 - **App category:** Health & Fitness
 - **Tags:** Fitness, Habit tracker, Meditation (sau cele mai apropiate din listă)
-- **Contact email:** o adresă făcută doar pentru aplicație (e publică)
+- **Contact email:** `mihnea.webdev@gmail.com` (apare public în Google Play)
 - **Website:** `https://mihnar.github.io/lifebar/`
 - **Privacy policy:** `https://mihnar.github.io/lifebar/privacy.html`

@@ -9,7 +9,7 @@ Textele din blocurile gri le copiezi așa cum sunt, în engleză.
 https://mihnar.github.io/lifebar/privacy.html
 ```
 
-Înainte de trimitere, câmpurile galbene din pagină trebuie completate (data, numele, emailul de contact, regiunea serverului).
+Pagina e completată (operator Mihnar, contact mihnea.webdev@gmail.com, server în Frankfurt).
 
 ## App access
 

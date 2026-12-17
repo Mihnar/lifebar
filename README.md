@@ -13,7 +13,7 @@ Aplicație web instalabilă pe telefon (PWA): trei inele, Health, Stamina și Fo
 | `app.js` | logica: puncte, niveluri, conturi, clasament, locuri |
 | `config.js` | adresa și cheia publică Supabase |
 | `sw.js`, `manifest.webmanifest`, `icons/` | instalarea pe telefon și pornirea fără internet |
-| `privacy.html` | politica de confidențialitate (completează câmpurile galbene) |
+| `privacy.html` | politica de confidențialitate |
 | `terms.html`, `delete-account.html` | regulile comunității și pașii de ștergere a contului (cerute de Google Play) |
 | `google-play/` | textele, imaginile și pașii pentru publicarea în Google Play |
 | `supabase/schema.sql` | tabelele și regulile de acces din baza de date |

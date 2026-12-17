@@ -10,7 +10,7 @@ Durata totală e de aproximativ 3–4 săptămâni, din cauza testului obligator
 
 ## 1. Înainte să începi
 
-1. **Câmpurile galbene** din `privacy.html`, `terms.html` și `delete-account.html`: numele sau pseudonimul, emailul de contact, regiunea serverului Supabase. Le completează Claude când îi dai datele.
+1. **Paginile legale** (`privacy.html`, `terms.html`, `delete-account.html`) sunt completate: operator Mihnar, contact mihnea.webdev@gmail.com, server în Frankfurt. Emailul acesta apare și ca adresă de contact în Google Play.
 2. **Emailurile de confirmare (Supabase):** serverul de email inclus trimite doar câteva emailuri pe oră, iar la 12+ testeri care își fac cont unii nu vor primi emailul de confirmare. Alege una:
    - Supabase → **Authentication → Sign In / Providers → Email** → oprește **Confirm email**; sau
    - Supabase → **Authentication → Emails → SMTP Settings**, cu un serviciu de email propriu.
