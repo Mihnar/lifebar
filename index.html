@@ -149,6 +149,9 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
 .how ul,.phone ul{padding-left:20px;margin:8px 0 0}
 .how li,.phone li{margin-bottom:6px}
 .foot{text-align:center;margin-top:24px}
+.risk{border:1.5px solid color-mix(in srgb,var(--c) 60%,transparent);margin:0 0 12px}
+.risk p{margin:0}.risk p+p{margin-top:4px}
+.wnote{margin:10px 0 0;font-size:14px;color:var(--gold)}
 .tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;background:#0a0a0b;border-top:1px solid #1d1d20;padding-bottom:env(safe-area-inset-bottom)}
 .tabs>div{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
 .tabs button{min-height:66px;border:0;background:none;color:var(--mut);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:13px}
@@ -237,6 +240,7 @@ legend svg{width:22px;height:22px;fill:var(--c)}
     </div>
     <div id="phead"></div>
     <h2 class="sec">Fitness</h2>
+    <div id="risk"></div>
     <div id="cards"></div>
 
     <h2 class="sec">Body and nutrition</h2>
@@ -291,6 +295,10 @@ legend svg{width:22px;height:22px;fill:var(--c)}
         <li>Past double the goal, activities that day stop giving points. That way you can’t skip stages in a single day.</li>
         <li>Every day in a row with a full ring gives you +5% points, up to +50%.</li>
         <li>To level up, you need XP and the level test.</li>
+        <li>Skip a bar and it slowly drops. A day counts when you fill at least a quarter of that bar’s ring.</li>
+        <li>Skipped days first use up your rest days. After that you lose XP, and once XP runs out, the level drops a few days later.</li>
+        <li>The higher your level and the more regular your last 4 weeks, the more rest days you get and the slower you lose. Beginners drop fastest.</li>
+        <li>In the Android app, a short ad protects a bar for 3 days, once a week per bar.</li>
       </ul>
     </details>
   </section>
@@ -357,7 +365,7 @@ legend svg{width:22px;height:22px;fill:var(--c)}
       <p class="mut" id="pSync"></p>
     </div>
     <button class="btn ghost full" id="resetBtn">Delete progress and start over</button>
-    <p class="foot"><a href="privacy.html">Privacy policy</a></p>
+    <p class="foot"><a href="privacy.html">Privacy policy</a><span id="adPriv" hidden> · <button class="linkbtn" data-act="adpriv">Ad privacy choices</button></span></p>
   </section>
 </main>
 

@@ -19,7 +19,7 @@ const PHOTO_RE=/^[0-9a-f-]{36}\/[0-9a-f-]{36}\.jpg$/;
 const CAP=window.Capacitor;
 const NATIVE=!!(CAP&&CAP.isNativePlatform&&CAP.isNativePlatform());
 const plug=n=>NATIVE&&CAP.registerPlugin?CAP.registerPlugin(n):null;
-const Health=plug('Health'), AppP=plug('App'), Launch=plug('AppLauncher'), Notif=plug('LocalNotifications');
+const Health=plug('Health'), AppP=plug('App'), Launch=plug('AppLauncher'), Notif=plug('LocalNotifications'), Ads=plug('AdMob');
 const SITE=CFG.siteUrl||location.origin+location.pathname;
 const APK=SITE+'lifebar.apk';
 
@@ -129,11 +129,16 @@ function norm(r){
  o.days=o.days&&typeof o.days==='object'?o.days:{};
  for(const d in o.days){const D=o.days[d];if(!D||typeof D!=='object'){delete o.days[d];continue}D.e=Array.isArray(D.e)?D.e:[];D.m=D.m&&typeof D.m==='object'?D.m:{};K.forEach(k=>D[k]=num(D[k]))}
  o.ci=o.ci&&typeof o.ci==='object'?o.ci:{};
+ const kd=v=>typeof v==='string'&&/^\d{4}-\d\d-\d\d$/.test(v)?v:'';
+ o.miss={...z(),...o.miss}; o.risk={...z(),...o.risk};
+ o.guard=o.guard&&typeof o.guard==='object'?o.guard:{}; o.adAt=o.adAt&&typeof o.adAt==='object'?o.adAt:{};
+ K.forEach(k=>{o.miss[k]=Math.max(0,Math.round(num(o.miss[k])));o.risk[k]=Math.max(0,Math.round(num(o.risk[k])));o.guard[k]=kd(o.guard[k]);o.adAt[k]=kd(o.adAt[k])});
+ o.dk=kd(o.dk);
  o.kg=num(o.kg); o.cm=num(o.cm); o.low=!!o.low; o.up=num(o.up); o.at=num(o.at);
  o.uid=typeof o.uid==='string'?o.uid:'';
  return o;
 }
-const fresh=(nick,kg,cm,lv)=>({v:1,uid:USER?.id||'',nick,kg,cm,low:bmi(kg,cm)>=30,lvl:lv,xp:{h:0,s:0,f:0},tot:{h:0,s:0,f:0},days:{},ci:{},at:Date.now(),up:Date.now()});
+const fresh=(nick,kg,cm,lv)=>({v:1,uid:USER?.id||'',nick,kg,cm,low:bmi(kg,cm)>=30,lvl:lv,xp:{h:0,s:0,f:0},tot:{h:0,s:0,f:0},days:{},ci:{},miss:{h:0,s:0,f:0},risk:{h:0,s:0,f:0},guard:{},adAt:{},dk:addDays(today(),-1),at:Date.now(),up:Date.now()});
 const blank=()=>({h:0,s:0,f:0,e:[],m:{}});
 const dayR=t=>S.days[t]||blank();
 const day=t=>S.days[t]||(S.days[t]=blank());
@@ -174,6 +179,7 @@ function log(a,n,o={}){
  let msg=p?'+'+p+' '+NAME[k]:'You hit today’s limit for '+NAME[k];
  if(unlocked) msg+='. Level test unlocked!';
  toast(msg);
+ if(p) setTimeout(maybeInter,1500);
 }
 function rm(id,silent,t=today()){
  const D=day(t), i=D.e.findIndex(e=>e.id===id);
@@ -188,6 +194,153 @@ function passTest(k){
  if(L>=MAXL||S.xp[k]<need(L)) return;
  S.xp[k]-=need(L); S.lvl[k]=L+1;
  save(); render(); toast('New level: '+NAME[k]+' '+S.lvl[k]);
+}
+
+/* ---------- losing XP when you stop ---------- */
+// A day counts for a bar when you earn at least a quarter of its daily goal.
+// Skipped days first use up the rest days, then cost XP; with XP at zero the level is at risk, then drops.
+// Higher levels and a steadier last 4 weeks give more rest days and a slower loss, so beginners drop fastest.
+const ACTIVE=.25, GUARD=3, AD_EVERY=7;
+let READY=false;
+const isActive=(k,d)=>num(S.days[d]?.[k])>=goal(S.lvl[k])*ACTIVE;
+function consist(k,t){let n=0;for(let i=1;i<=28;i++)if(isActive(k,addDays(t,-i)))n++;return n/28}
+const restDays=(L,c)=>2+Math.floor(L/4)+Math.floor(3*c+1e-9);
+const holdDays=(L,c)=>3+Math.floor(L/4)+Math.floor(2*c+1e-9);
+const lossPerDay=(L,c)=>Math.max(1,Math.round(need(L)*.12/(1+.25*(L-1))*(1-.6*c)));
+const barOf=k=>({lvl:S.lvl[k],xp:S.xp[k],miss:S.miss[k],risk:S.risk[k]});
+const guarded=(k,d)=>!!S.guard[k]&&d<=S.guard[k];
+// One skipped day for one bar: returns the XP lost, or 'rest', 'risk' or 'drop'.
+function skipDay(b,c){
+ b.miss++;
+ if(b.miss<=restDays(b.lvl,c)) return 'rest';
+ if(b.xp>0){const l=Math.min(b.xp,lossPerDay(b.lvl,c));b.xp-=l;return l}
+ if(b.lvl<=1) return 'rest';
+ b.risk++;
+ if(b.risk<holdDays(b.lvl,c)) return 'risk';
+ b.lvl--; b.xp=Math.round(need(b.lvl)/2); b.risk=0;
+ return 'drop';
+}
+// If you skip from today on: in how many days the level drops (1 = tomorrow). 0 = safe for now.
+function dropIn(k){
+ const t=today();
+ if(S.lvl[k]<=1||isActive(k,t)) return 0;
+ const b=barOf(k), c=consist(k,t);
+ for(let i=0;i<60;i++){if(guarded(k,addDays(t,i)))continue;if(skipDay(b,c)==='drop')return i+1}
+ return 0;
+}
+// Settles every finished day once. In the app, yesterday waits until the phone's steps are in.
+function settle(){
+ if(!S||!READY||AUTH) return;
+ const y=addDays(today(),-1), upto=NATIVE&&(HC.avail===null||(HC.on&&!HC.done))?addDays(y,-1):y;
+ if(!S.dk||S.dk>y){S.dk=y;save();return}
+ if(S.dk>=upto) return;
+ const news={};
+ let d=addDays(S.dk,1); if(d<addDays(upto,-120)) d=addDays(upto,-120);
+ for(;d<=upto;d=addDays(d,1)) for(const k of K){
+  if(isActive(k,d)){S.miss[k]=0;S.risk[k]=0;continue}
+  if(guarded(k,d)) continue;
+  const b=barOf(k), r=skipDay(b,consist(k,d)), n=news[k]||(news[k]={xp:0,drop:0});
+  S.lvl[k]=b.lvl;S.xp[k]=b.xp;S.miss[k]=b.miss;S.risk[k]=b.risk;
+  if(typeof r==='number') n.xp+=r; else if(r==='drop') n.drop++;
+ }
+ S.dk=upto; save(); render();
+ const drops=K.filter(k=>news[k]?.drop).map(k=>NAME[k]+' dropped to level '+S.lvl[k]+(news[k].xp?' and lost '+fmt(news[k].xp)+' XP':'')+'.');
+ const lost=K.filter(k=>news[k]?.xp&&!news[k].drop).map(k=>NAME[k]+' −'+fmt(news[k].xp)+' XP');
+ if(drops.length&&$('#modal').hidden&&!G.open) sheet('While you were away',drops.concat(lost.map(x=>x+'.')),'Bars drop when you skip them. Fill at least a quarter of a bar’s ring on a day to stop the loss.');
+ else if(lost.length) toast('While you were away: '+lost.join(', '));
+}
+function riskLine(k){
+ const t=today(), L=S.lvl[k];
+ if(guarded(k,t)){const n=Math.round((parseK(S.guard[k])-parseK(t))/864e5)+1;return 'Protected by an ad: no loss '+(n===1?'today':'for '+n+' days')+'.'}
+ if(isActive(k,t)) return '';
+ const c=consist(k,t), rest=restDays(L,c)-S.miss[k];
+ if(rest>0) return S.miss[k]?'You can rest '+(rest===1?'1 more day':rest+' more days')+' before you start losing XP.':'';
+ const n=dropIn(k);
+ return (S.xp[k]>0?'Losing about '+fmt(lossPerDay(L,c))+' XP a day.':'No XP left.')+(n?' The level drops '+(n===1?'tomorrow':'in '+n+' days')+'.':'')+' A quarter of today’s ring stops it.';
+}
+function riskCards(D){
+ return K.map(k=>{
+  const n=dropIn(k); if(!n||n>3) return '';
+  const left=Math.max(1,Math.ceil(goal(S.lvl[k])*ACTIVE-num(D[k])));
+  const ad=NATIVE&&Ads&&adOk(k)?`<button class="mini ghost" data-rescue="${k}">Watch an ad · keep it 3 days</button>`:'';
+  const note=NATIVE&&Ads?(adOk(k)?'':' You already used this week’s ad for '+NAME[k]+'.'):' In the Android app, a short ad can also protect it.';
+  return `<div class="card risk" style="--c:var(--${k})"><p><b>${NAME[k]} level ${S.lvl[k]} drops ${n===1?'tomorrow':'in '+n+' days'}</b></p><p class="mut">Earn ${left} ${NAME[k]} points today to keep it.${note}</p><div class="acts"><button class="mini" data-addk="${k}">Add activity</button>${ad}</div></div>`;
+ }).join('');
+}
+
+/* ---------- ads (Android app) ---------- */
+// Without your own AdMob ad units in config.js, “keep it 3 days” uses Google's test ads and there are no full-screen ads.
+const ADM=CFG.admob||{}, LADS='lifebar.ads', TEST_REWARDED='ca-app-pub-3940256099942544/5224354917';
+let adsP=null, interReady=false;
+const adOk=k=>!S.adAt[k]||S.adAt[k]<=addDays(today(),-AD_EVERY);
+function adLog(){let a;try{a=JSON.parse(store.get(LADS)||'{}')}catch(e){a={}}if(!a||a.d!==today())a={d:today(),n:0,last:num(a&&a.last)};return a}
+function adMark(){const a=adLog();a.n++;a.last=Date.now();store.set(LADS,JSON.stringify(a))}
+// Google's consent form (EU) comes first, then the ads SDK starts. Once per app launch.
+function adsReady(){
+ if(!adsP) adsP=(async()=>{
+  let info=null;
+  try{info=await Ads.requestConsentInfo();if(info.status==='REQUIRED'&&info.isConsentFormAvailable)info=await Ads.showConsentForm()}catch(e){}
+  if(info&&info.canRequestAds===false) throw new Error('consent');
+  await Ads.initialize({});
+ })().catch(e=>{adsP=null;throw e});
+ return adsP;
+}
+async function rescue(k){
+ if(!Ads||!S) return;
+ if(!adOk(k)) return toast('You already used this week’s ad for '+NAME[k]+'.');
+ toast('Loading the ad…');
+ try{
+  await adsReady();
+  await Ads.prepareRewardVideoAd({adId:ADM.rewarded||TEST_REWARDED,isTesting:!ADM.rewarded});
+  adMark();
+  await Ads.showRewardVideoAd();
+ }catch(e){
+  const m=String(e&&(e.code||'')+' '+(e.message||e));
+  return toast(/CANCELLED|dismissed/i.test(m)?'The ad was closed early, so the level isn’t protected.':/consent/.test(m)?'Ads need your choice in the consent form first.':'No ad available right now. Try again later, or do a quick activity.');
+ }
+ const t=today(); S.guard[k]=addDays(t,GUARD-1); S.adAt[k]=t;
+ save(); render(); toast(NAME[k]+' level '+S.lvl[k]+' is protected for 3 days.');
+}
+// A full-screen ad now and then, after you add an activity: only with your own ad unit,
+// not in the first 2 days, at most 4 a day and at least 30 minutes apart.
+async function maybeInter(){
+ if(!NATIVE||!Ads||!ADM.interstitial||!S||G.open||AUTH) return;
+ if(Date.now()-num(S.at)<2*864e5) return;
+ const a=adLog(); if(a.n>=4||Date.now()-a.last<30*60e3) return;
+ try{
+  await adsReady();
+  if(!interReady){await Ads.prepareInterstitial({adId:ADM.interstitial});interReady=true;return}
+  interReady=false; adMark(); await Ads.showInterstitial();
+ }catch(e){interReady=false}
+}
+async function adPrivacy(){
+ if(!Ads) return;
+ try{
+  const i=await Ads.requestConsentInfo();
+  if(i.privacyOptionsRequirementStatus==='REQUIRED') return await Ads.showPrivacyOptionsForm();
+  if(i.status==='REQUIRED'&&i.isConsentFormAvailable) return await Ads.showConsentForm();
+  toast('There are no ad privacy choices to make where you are.');
+ }catch(e){toast('Couldn’t open the ad choices. Try again later.')}
+}
+// The day before a level would drop, at 18:00, the phone reminds you (only if reminders are on).
+const DROP=7002;
+let pdT=0;
+function planDrop(){if(!Notif)return;clearTimeout(pdT);pdT=setTimeout(planDropNow,1500)}
+async function planDropNow(){
+ if(!S||store.get(LNOTIF)!=='1') return;
+ let best=null;
+ K.forEach(k=>{const n=dropIn(k);if(n&&(!best||n<best.n))best={k,n}});
+ try{
+  await Notif.cancel({notifications:[{id:DROP}]});
+  if(!best) return;
+  const at=parseK(addDays(today(),best.n-1)); at.setHours(18,0,0,0);
+  if(at<=new Date()) return;
+  const k=best.k;
+  await Notif.createChannel({id:'nivel',name:'Levels',description:'A reminder the day before a level drops',importance:3,visibility:1});
+  await Notif.schedule({notifications:[{id:DROP,channelId:'nivel',title:NAME[k]+' level '+S.lvl[k]+' drops tomorrow',
+   body:'Earn a few '+NAME[k]+' points today to keep it'+(Ads&&adOk(k)?', or watch a short ad to protect it for 3 days.':'.'),
+   schedule:{at,allowWhileIdle:true},extra:{go:'home'}}]});
+ }catch(e){}
 }
 
 function quests(){
@@ -212,7 +365,7 @@ const doneAmt=a=>dayR(today()).e.filter(e=>e.a===a).reduce((s,e)=>s+num(e.n),0);
 /* ---------- persistence ---------- */
 function cacheLocal(){if(S)store.set(LS,JSON.stringify(S))}
 function prune(){const lim=addDays(today(),-60);for(const d in S.days)if(d<lim)delete S.days[d]}
-function save(){prune();S.up=Date.now();if(USER)S.uid=USER.id;cacheLocal();queueRemote()}
+function save(){prune();S.up=Date.now();if(USER)S.uid=USER.id;cacheLocal();queueRemote();planDrop()}
 function summary(){
  const mk=monday(today()),t=today(),wp={h:0,s:0,f:0};
  for(const d in S.days) if(d>=mk&&d<=t) K.forEach(k=>wp[k]+=num(S.days[d][k]));
@@ -256,7 +409,7 @@ async function onSession(session){
   if(had){S=null;OPEN=null;store.del(LS);AUTH=true;setAuthMode('in')}
   setSync('guest'); render(); return;
  }
- USER={id:u.id,email:u.email||''};
+ USER={id:u.id,email:u.email||''}; READY=false;
  AUTH=false; setSync('sync'); render();
  const {data,error}=await sb.from('states').select('data').eq('id',USER.id).maybeSingle();
  if(error){setSync(navigator.onLine?'err':'offline');return}
@@ -265,7 +418,7 @@ async function onSession(session){
  if(r&&(!S||r.up>=num(S.up))){S=r;cacheLocal();setSync('on')}
  else if(S){S.uid=USER.id;save()}
  else setSync('on');
- render(); loadBoard(); loadSpots(); hcSync(true);
+ READY=true; render(); settle(); loadBoard(); loadSpots(); hcSync(true);
 }
 function setAuthMode(m){
  AMODE=m;
@@ -375,12 +528,12 @@ function card(k,D,W){
  const L=S.lvl[k],g=goal(L),p=num(D[k]),st=streak(k),nd=need(L),xp=S.xp[k],ready=L<MAXL&&xp>=nd,open=OPEN===k,full=p>=g;
  let h=`<div class="sc${open?' open':''}" style="--c:var(--${k})"><button class="sch" data-open="${k}" aria-expanded="${open}"><span class="sct"><span class="scn">${NAME[k]}</span><span class="scl">Level ${L}/${MAXL}</span><span class="scs">${TIER[L-1]} · <svg><use href="#i-flame"/></svg>${st} ${st===1?'day':'days'}</span><span class="sr">${p} of ${g} points today</span></span>${ring(k,p/g)}</button>`;
  if(open){
-  const xr=L>=MAXL?'Max level':ready?'Level test unlocked':'XP '+fmt(xp)+' / '+fmt(nd)+' to level '+(L+1);
+  const rl=riskLine(k), xr=L>=MAXL?'Max level':ready?'Level test unlocked':'XP '+fmt(xp)+' / '+fmt(nd)+' to level '+(L+1);
   h+=`<div class="win"><div class="wt"><span>${full?'Today’s ring is full':'Today’s window'}</span><svg><use href="#i-glass"/></svg></div>
   <div class="bar"><i style="width:${Math.round((full?1:W.frac)*100)}%"></i></div>
   <div class="wrow"><span>${full?'You can keep earning XP up to '+2*g+' points':W.txt+' left to fill the ring'}</span><span><b>${p}</b> / ${g} points</span></div>
   <div class="bar xp"><i style="width:${L>=MAXL?100:Math.round(Math.min(xp/nd,1)*100)}%"></i></div>
-  <div class="wrow"><span>${xr}</span></div>
+  <div class="wrow"><span>${xr}</span></div>${rl?`<p class="wnote">${esc(rl)}</p>`:''}
   <div class="wacts"><button class="mini" data-addk="${k}">Add activity</button>${ready?`<button class="mini ghost" data-test="${k}">Take the test</button>`:''}</div></div>`;
  }
  return h+'</div>';
@@ -392,6 +545,7 @@ function renderHome(){
  $('#phead').innerHTML=`<div class="phead"><div><div class="nk">${esc(S.nick)}</div><div class="status" style="color:${stCol}">${stTxt}</div></div><div class="ava" aria-hidden="true">${esc(S.nick.slice(0,1).toUpperCase())}</div></div>
   <div class="meta"><span>Total level <b>${sum(S.lvl)}</b></span><span><b>${fmt(sum(S.tot))}</b> points</span><span title="Days in a row with all rings full"><svg><use href="#i-flame"/></svg><b>${fullStreak()}</b> full days</span></div>`;
  const W=dayWindow();
+ $('#risk').innerHTML=riskCards(D);
  $('#cards').innerHTML=K.map(k=>card(k,D,W)).join('');
  const steps=D.e.find(e=>e.a==='steps'),sg=Math.min(4000+1000*(S.lvl.s-1),12000),water=D.e.some(e=>e.a==='water'),b=bmi(S.kg,S.cm);
  $('#stepsNote').innerHTML=NATIVE?(HC.on?'Steps come in from Health Connect every time you open the app.':HC.avail===null?'':'Steps can come straight from your phone. <button class="linkbtn" data-act="setup">Set it up in a minute</button>')
@@ -513,7 +667,7 @@ function apkHelp(){
 
 /* ---------- steps from Health Connect (Android app) ---------- */
 const LHC='lifebar.hc';
-const HC={avail:null,on:false,at:0,busy:false,err:''};
+const HC={avail:null,on:false,at:0,busy:false,err:'',done:false};
 async function hcInit(){
  if(!Health) return;
  try{HC.avail=!!(await Health.isAvailable()).available}catch(e){HC.avail=false}
@@ -522,8 +676,9 @@ async function hcInit(){
   if(!HC.on) store.del(LHC);
  }
  if(HC.avail===false||(store.get(LSETUP)==='done'&&!HC.on)) planReminder(false);
+ if(!HC.on) HC.done=true;
  render();
- hcSync(true);
+ if(HC.on) hcSync(true); else settle();
 }
 const errMsg=e=>String(e&&e.message||e||'unknown error').slice(0,200);
 // Pașii dintr-un interval, pe două căi:
@@ -569,7 +724,7 @@ async function hcSync(force){
   // Dimineața ajung și pașii de ieri; de la prânz încolo așteptăm pași de azi.
   planReminder(n>0||(yr.n>0&&now.getHours()<12));
  }catch(e){HC.err=errMsg(e)}
- HC.busy=false;
+ HC.busy=false; HC.done=true; settle();
  if(VIEW==='me'&&S&&!AUTH) renderConn();
  return n;
 }
@@ -757,6 +912,7 @@ function renderMe(){
  const b=bmi(num($('#pKg').value),num($('#pCm').value));
  $('#pBmi').textContent=b?'BMI '+dec(b)+(b>=30?'. The low-impact track is recommended.':'.'):'';
  $('#pSync').textContent=SYNCS[SYNC][2];
+ $('#adPriv').hidden=!(NATIVE&&Ads);
 }
 function fillProf(){$('#pNick').value=S.nick;$('#pKg').value=S.kg||'';$('#pCm').value=S.cm||'';$('#pLow').checked=S.low}
 
@@ -881,6 +1037,7 @@ document.addEventListener('click',e=>{
  if(d.a) return selectAct(d.a);
  if(d.q) return log(d.q,num(d.n));
  if(d.del) return rm(d.del);
+ if(d.rescue) return rescue(d.rescue);
  if(d.test){const k=d.test,L=S.lvl[k];return ask(NAME[k]+' level '+(L+1)+' test',test(k,L),'Be honest, the test is for you. Later, a friend will be able to confirm it, or you’ll be able to attach a short video.','I passed it','Not yet',()=>passTest(k))}
  if(d.p){BP=d.p;return renderBoard()}
  if(d.s){BS=d.s;return renderBoard()}
@@ -898,6 +1055,7 @@ document.addEventListener('click',e=>{
  if(d.act==='g-nonotif'){store.set(LNOTIF,'0');return renderSetup()}
  if(d.act==='hcsync') return hcSync(true).then(n=>toast(!HC.on?'Health Connect isn’t connected.':n?'Today: '+fmt(n)+' steps in Health Connect.':HC.err?'Reading your steps failed. Tap “Check steps”.':'Health Connect has no steps for today. Tap “Check steps”.'));
  if(d.act==='hcdiag') return hcDiag();
+ if(d.act==='adpriv') return adPrivacy();
  if(d.act==='hcset') return Health&&Health.openHealthConnectSettings().catch(()=>toast('Search for “Health Connect” in Google Play.'));
  if(d.act==='apkhelp') return apkHelp();
  if(d.act==='share') return share();
@@ -927,7 +1085,7 @@ $('#instX').onclick=()=>{store.set(LINST,'1');renderInstall()};
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;renderInstall()});
 window.addEventListener('appinstalled',()=>{deferredPrompt=null;renderInstall()});
 window.addEventListener('online',()=>{if(USER&&S){dirty=true;flush()}});
-document.addEventListener('visibilitychange',()=>{if(document.hidden)return;hcSync();if(G.open)gRefresh()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)return;settle();hcSync();if(G.open)gRefresh()});
 $('#gDone').onclick=closeSetup; $('#gLater').onclick=closeSetup;
 if(Notif) Notif.addListener('localNotificationActionPerformed',e=>{if(e&&e.notification&&e.notification.extra&&e.notification.extra.go==='setup')openSetup()}).catch(()=>{});
 if(AppP){
@@ -939,10 +1097,10 @@ if(AppP){
   if(S&&!AUTH&&VIEW!=='home') return go('home');
   AppP.minimizeApp().catch(()=>AppP.exitApp());
  }).catch(()=>{});
- AppP.addListener('resume',()=>{hcSync();if(G.open)gRefresh();if(VIEW==='board')loadBoard()}).catch(()=>{});
+ AppP.addListener('resume',()=>{settle();planDrop();hcSync();if(G.open)gRefresh();if(VIEW==='board')loadBoard()}).catch(()=>{});
 }
 setInterval(()=>{
- hcSync();
+ settle(); hcSync();
  if(!S||AUTH||document.hidden||!$('#modal').hidden) return;
  if(VIEW==='home') renderHome();
  else if(VIEW==='board') loadBoard();
@@ -1049,14 +1207,15 @@ async function report(id){
   let session=null;
   try{({data:{session}}=await sb.auth.getSession())}catch(e){}
   if(session) await onSession(session);
-  else if(!S&&!store.get(LSKIP)){AUTH=true;setAuthMode('up')}
+  else{READY=true;if(!S&&!store.get(LSKIP)){AUTH=true;setAuthMode('up')}}
   sb.auth.onAuthStateChange((ev,s)=>setTimeout(()=>{if(ev==='PASSWORD_RECOVERY')return openAuth('reset');onSession(s)},0));
   loadBoard(); loadSpots();
- }else setSync('local');
+ }else{setSync('local');READY=true}
  const start=new URLSearchParams(location.search).get('v');
  if(['log','board','spots','me'].includes(start)&&S&&!AUTH){history.replaceState(null,'',location.pathname);go(start)}
  else render();
  hcInit();
+ settle(); planDrop();
  if(!NATIVE&&'serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')) navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
 })();
