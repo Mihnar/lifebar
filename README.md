@@ -76,6 +76,17 @@ update spots set hidden = false where id = 'ID-UL-LOCULUI'; delete from reports 
 - Cererile de ștergere primite pe email le rezolvi din **Authentication → Users** (ștergi utilizatorul), apoi pozele lui din **Storage → spots**.
 - Ca să ștergi un loc, deschide **Table Editor → spots**, șterge rândul, apoi șterge poza din **Storage → spots**.
 
+## Limbi
+
+Aplicația e în engleză, română, spaniolă, portugheză (Brazilia), germană, franceză, italiană și poloneză. Pornește în limba telefonului, iar în Profil → Language poți alege alta.
+
+- Fiecare limbă are un fișier în `i18n/` (de exemplu `i18n/ro.js`): pe fiecare rând, textul în engleză și traducerea lui.
+- Ca să corectezi o traducere, schimbi doar partea din dreapta. Lasă neatinse `{0}`, `{1}` și etichetele HTML, cum ar fi `<b>` sau `<a href=…>`.
+- Textele cu numere pot avea câte o formă pentru fiecare categorie de plural (`one`, `few`, `many`, `other`).
+- Un text care lipsește dintr-un fișier apare în engleză.
+- Paginile de confidențialitate, termeni și ștergere a contului rămân în engleză.
+- Textele pentru pagina din Google Play, în toate limbile, sunt în `google-play/translations.md`.
+
 ## Limite cunoscute
 
 - Pașii se scriu de mână. Citirea automată din Apple Health și Health Connect cere o aplicație în magazine (următorul pas: împachetare cu Capacitor).

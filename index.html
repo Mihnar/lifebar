@@ -4,6 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Lifebar</title>
+<script>
+// Language: the one picked in Profile, else the phone's, else English. Loads its file before app.js runs.
+(function(){
+  var L=['en','ro','es','pt','de','fr','it','pl'],s=null,n,i,c;
+  try{s=localStorage.getItem('lifebar.lang')}catch(e){}
+  if(L.indexOf(s)<0){s='en';n=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||''];
+    for(i=0;i<n.length;i++){c=String(n[i]).slice(0,2).toLowerCase();if(L.indexOf(c)>=0){s=c;break}}}
+  window.LIFEBAR_LANG=s;document.documentElement.lang=s;
+  if(s!=='en')document.write('<script src="i18n/'+s+'.js"><\/script>');
+})();
+</script>
 <meta name="description" content="Health, Stamina and Focus: earn points from workouts, healthy eating, meditation and tidying, level up and climb the leaderboard.">
 <meta name="theme-color" content="#050506">
 <link rel="manifest" href="manifest.webmanifest">
@@ -336,7 +347,7 @@ legend svg{width:22px;height:22px;fill:var(--c)}
       <label class="f">Description<textarea id="spDesc" maxlength="280" placeholder="What makes this place good for meditating?"></textarea></label>
       <label class="f">Google Maps link or coordinates<input id="spMap" inputmode="url" placeholder="https://maps.app.goo.gl/… or 44.4268, 26.1025"></label>
       <small style="margin-top:6px">In Google Maps: press and hold the place, then tap Share and Copy link.</small>
-      <small style="margin-top:10px">Spots are public. Follow the <a href="terms.html" target="_blank">community rules</a>: public places only, no recognizable people without their consent, nothing offensive.</small>
+      <small style="margin-top:10px" data-i18n-html>Spots are public. Follow the <a href="terms.html" target="_blank">community rules</a>: public places only, no recognizable people without their consent, nothing offensive.</small>
       <p class="err" id="spErr" hidden></p>
       <button class="btn full" id="spSave">Publish spot</button>
     </form>
@@ -367,6 +378,9 @@ legend svg{width:22px;height:22px;fill:var(--c)}
       </div>
     </div>
     <div class="card" id="conn"></div>
+    <div class="card">
+      <label class="f" style="margin:0">Language<select id="pLang"></select></label>
+    </div>
     <div class="card">
       <h3>What others see</h3>
       <p>Your player name, levels, points and the spots you publish. Your weight, height and activity log stay private.</p>
@@ -423,7 +437,7 @@ legend svg{width:22px;height:22px;fill:var(--c)}
     <form id="authForm" novalidate>
       <label class="f" id="aEmailL">Email<input id="aEmail" type="email" autocomplete="email" inputmode="email"></label>
       <label class="f" id="aPassL">Password<input id="aPass" type="password" autocomplete="new-password" placeholder="At least 8 characters"></label>
-      <label class="sw" id="aConsentL"><input type="checkbox" id="aConsent"><span>I agree to the <a href="terms.html" target="_blank">terms and community rules</a> and the <a href="privacy.html" target="_blank">privacy policy</a>, including keeping my activity and weight data in my account.<small>You must be at least 16.</small></span></label>
+      <label class="sw" id="aConsentL"><input type="checkbox" id="aConsent"><span><span data-i18n-html>I agree to the <a href="terms.html" target="_blank">terms and community rules</a> and the <a href="privacy.html" target="_blank">privacy policy</a>, including keeping my activity and weight data in my account.</span><small>You must be at least 16.</small></span></label>
       <p class="err" id="aErr" hidden></p>
       <p class="msg" id="aMsg" hidden></p>
       <button class="btn full" id="aBtn">Create account</button>

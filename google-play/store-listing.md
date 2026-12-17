@@ -46,8 +46,15 @@ Create a free account to see how you rank against other players and to share cal
 YOUR DATA
 Without an account, everything stays on your phone. With an account, your progress is saved, so you can continue on another phone or on the website. Your steps and health data are never used for ads. You can delete your account at any time from Profile.
 
+LANGUAGES
+Lifebar is available in English, Spanish, Portuguese, German, French, Italian, Polish and Romanian.
+
 Lifebar is not a medical app. Talk to a doctor before you start a new exercise routine.
 ```
+
+## Traduceri
+
+Textele în română, spaniolă, portugheză, germană, franceză, italiană și poloneză, cu pașii de adăugare în Play Console, sunt în [translations.md](translations.md).
 
 ## Imagini (în folderul acesta)
 
