@@ -198,34 +198,32 @@ function passTest(k){
 
 /* ---------- losing XP when you stop ---------- */
 // A day counts for a bar when you earn at least a quarter of its daily goal.
-// Skipped days first use up the rest days, then cost XP; with XP at zero the level is at risk, then drops.
-// Higher levels and a steadier last 4 weeks give more rest days and a slower loss, so beginners drop fastest.
+// Every skipped day costs XP (less when the last 4 weeks were regular).
+// After dropDays(L) skipped days in a row the level drops, then the count starts again for the level below:
+// 1 day at level 2, up to 14 days at level 13.
 const ACTIVE=.25, GUARD=3, AD_EVERY=7;
 let READY=false;
 const isActive=(k,d)=>num(S.days[d]?.[k])>=goal(S.lvl[k])*ACTIVE;
 function consist(k,t){let n=0;for(let i=1;i<=28;i++)if(isActive(k,addDays(t,-i)))n++;return n/28}
-const restDays=(L,c)=>2+Math.floor(L/4)+Math.floor(3*c+1e-9);
-const holdDays=(L,c)=>3+Math.floor(L/4)+Math.floor(2*c+1e-9);
+// Skipped days in a row before each level drops (index = level).
+const DROP_DAYS=[0,0,1,2,3,4,5,6,7,8,9,10,12,14];
+const dropDays=L=>DROP_DAYS[L]||0;
 const lossPerDay=(L,c)=>Math.max(1,Math.round(need(L)*.12/(1+.25*(L-1))*(1-.6*c)));
 const barOf=k=>({lvl:S.lvl[k],xp:S.xp[k],miss:S.miss[k],risk:S.risk[k]});
 const guarded=(k,d)=>!!S.guard[k]&&d<=S.guard[k];
-// One skipped day for one bar: returns the XP lost, or 'rest', 'risk' or 'drop'.
+// One skipped day for one bar: the XP lost, and whether the level dropped.
 function skipDay(b,c){
- b.miss++;
- if(b.miss<=restDays(b.lvl,c)) return 'rest';
- if(b.xp>0){const l=Math.min(b.xp,lossPerDay(b.lvl,c));b.xp-=l;return l}
- if(b.lvl<=1) return 'rest';
- b.risk++;
- if(b.risk<holdDays(b.lvl,c)) return 'risk';
- b.lvl--; b.xp=Math.round(need(b.lvl)/2); b.risk=0;
- return 'drop';
+ b.miss++; b.risk++;
+ const xp=Math.min(b.xp,lossPerDay(b.lvl,c)); b.xp-=xp;
+ if(b.lvl>1&&b.risk>=dropDays(b.lvl)){b.lvl--;b.xp=Math.round(need(b.lvl)/2);b.risk=0;return {xp,drop:true}}
+ return {xp,drop:false};
 }
 // If you skip from today on: in how many days the level drops (1 = tomorrow). 0 = safe for now.
 function dropIn(k){
  const t=today();
  if(S.lvl[k]<=1||isActive(k,t)) return 0;
  const b=barOf(k), c=consist(k,t);
- for(let i=0;i<60;i++){if(guarded(k,addDays(t,i)))continue;if(skipDay(b,c)==='drop')return i+1}
+ for(let i=0;i<60;i++){if(guarded(k,addDays(t,i)))continue;if(skipDay(b,c).drop)return i+1}
  return 0;
 }
 // Settles every finished day once. In the app, yesterday waits until the phone's steps are in.
@@ -241,7 +239,7 @@ function settle(){
   if(guarded(k,d)) continue;
   const b=barOf(k), r=skipDay(b,consist(k,d)), n=news[k]||(news[k]={xp:0,drop:0});
   S.lvl[k]=b.lvl;S.xp[k]=b.xp;S.miss[k]=b.miss;S.risk[k]=b.risk;
-  if(typeof r==='number') n.xp+=r; else if(r==='drop') n.drop++;
+  n.xp+=r.xp; if(r.drop) n.drop++;
  }
  S.dk=upto; save(); render();
  const drops=K.filter(k=>news[k]?.drop).map(k=>NAME[k]+' dropped to level '+S.lvl[k]+(news[k].xp?' and lost '+fmt(news[k].xp)+' XP':'')+'.');
@@ -249,23 +247,25 @@ function settle(){
  if(drops.length&&$('#modal').hidden&&!G.open) sheet('While you were away',drops.concat(lost.map(x=>x+'.')),'Bars drop when you skip them. Fill at least a quarter of a bar’s ring on a day to stop the loss.');
  else if(lost.length) toast('While you were away: '+lost.join(', '));
 }
+const whenTxt=n=>n===1?'tomorrow':'in '+n+' days';
 function riskLine(k){
  const t=today(), L=S.lvl[k];
  if(guarded(k,t)){const n=Math.round((parseK(S.guard[k])-parseK(t))/864e5)+1;return 'Protected by an ad: no loss '+(n===1?'today':'for '+n+' days')+'.'}
  if(isActive(k,t)) return '';
- const c=consist(k,t), rest=restDays(L,c)-S.miss[k];
- if(rest>0) return S.miss[k]?'You can rest '+(rest===1?'1 more day':rest+' more days')+' before you start losing XP.':'';
- const n=dropIn(k);
- return (S.xp[k]>0?'Losing about '+fmt(lossPerDay(L,c))+' XP a day.':'No XP left.')+(n?' The level drops '+(n===1?'tomorrow':'in '+n+' days')+'.':'')+' A quarter of today’s ring stops it.';
+ const n=dropIn(k), m=S.miss[k];
+ if(!m) return n&&n<=3?'Skip today and the level drops '+whenTxt(n)+'. A quarter of today’s ring keeps it.':'';
+ return (m===1?'1 day skipped':m+' days skipped')+': about −'+fmt(lossPerDay(L,consist(k,t)))+' XP a day.'+(n?' The level drops '+whenTxt(n)+'.':'')+' A quarter of today’s ring stops it.';
 }
+// One card on Home with every bar whose level drops within 3 days.
 function riskCards(D){
- return K.map(k=>{
-  const n=dropIn(k); if(!n||n>3) return '';
+ const R=K.map(k=>({k,n:dropIn(k)})).filter(x=>x.n&&x.n<=3).sort((a,b)=>a.n-b.n);
+ if(!R.length) return '';
+ return `<div class="card risk" style="--c:var(--${R[0].k})"><ul class="list">`+R.map(({k,n})=>{
   const left=Math.max(1,Math.ceil(goal(S.lvl[k])*ACTIVE-num(D[k])));
-  const ad=NATIVE&&Ads&&adOk(k)?`<button class="mini ghost" data-rescue="${k}">Watch an ad · keep it 3 days</button>`:'';
-  const note=NATIVE&&Ads?(adOk(k)?'':' You already used this week’s ad for '+NAME[k]+'.'):' In the Android app, a short ad can also protect it.';
-  return `<div class="card risk" style="--c:var(--${k})"><p><b>${NAME[k]} level ${S.lvl[k]} drops ${n===1?'tomorrow':'in '+n+' days'}</b></p><p class="mut">Earn ${left} ${NAME[k]} points today to keep it.${note}</p><div class="acts"><button class="mini" data-addk="${k}">Add activity</button>${ad}</div></div>`;
- }).join('');
+  const ad=NATIVE&&Ads&&adOk(k)?`<button class="linkbtn" data-rescue="${k}">Watch an ad · keep it 3 days</button>`:'';
+  const note=NATIVE&&Ads?(adOk(k)?'':' This week’s ad for '+NAME[k]+' is used.'):' In the Android app, a short ad can also protect it.';
+  return `<li style="--c:var(--${k})"><span class="dot"></span><span class="qt"><b>${NAME[k]} level ${S.lvl[k]} drops ${whenTxt(n)}</b><small>Earn ${left} ${NAME[k]} points today to keep it.${note}</small>${ad}</span><button class="mini" data-addk="${k}">Add</button></li>`;
+ }).join('')+'</ul></div>';
 }
 
 /* ---------- ads (Android app) ---------- */
